@@ -18,11 +18,13 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("dump", type=Path, help="SIFT dump file to read")
     parser.add_argument("target", type=Path, help="directory to write files into")
     parser.add_argument(
-        "--dry-run", action="store_true",
+        "--dry-run",
+        action="store_true",
         help="list entries without writing anything",
     )
     parser.add_argument(
-        "--force", action="store_true",
+        "--force",
+        action="store_true",
         help="overwrite existing files (default: refuse)",
     )
     return parser

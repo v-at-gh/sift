@@ -100,7 +100,7 @@ def main(argv: list[str] | None = None) -> int:
         return 1
 
 
-# --- dispatch ------------------------------------------------------------
+# --- dispatch ---
 
 
 def _validate_mode(parser: argparse.ArgumentParser, args: argparse.Namespace) -> None:
@@ -121,7 +121,7 @@ def _validate_mode(parser: argparse.ArgumentParser, args: argparse.Namespace) ->
         parser.error("--output cannot be used together with --stdout")
 
 
-# --- restore -------------------------------------------------------------
+# --- restore ---
 
 
 def _run_restore(args: argparse.Namespace) -> int:
@@ -133,7 +133,7 @@ def _run_restore(args: argparse.Namespace) -> int:
     return 0
 
 
-# --- dump ----------------------------------------------------------------
+# --- dump ---
 
 
 def _run_dump(args: argparse.Namespace, parser: argparse.ArgumentParser) -> int:
@@ -168,7 +168,7 @@ def _run_dump(args: argparse.Namespace, parser: argparse.ArgumentParser) -> int:
     )
 
 
-# --- config + CLI overrides ----------------------------------------------
+# --- config + CLI overrides ---
 
 
 def _merged_config(args: argparse.Namespace) -> SiftConfig:
@@ -194,7 +194,7 @@ def _apply_cli_overrides(config: SiftConfig, args: argparse.Namespace) -> None:
     config.dump.strip_leading_whitespace |= args.strip_leading_whitespace
 
 
-# --- helpers -------------------------------------------------------------
+# --- helpers ---
 
 
 def _validate_file_format(parser: argparse.ArgumentParser, template: str) -> None:

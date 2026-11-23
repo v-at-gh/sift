@@ -54,3 +54,59 @@ def test_dir_mtime_is_max_of_children(
     root = sample_tree
     mtimes = [f.mtime_ns for f in e.visible_files() if f.root == root]
     assert e.dir_mtime(root) == max(mtimes)
+
+
+def test_transform_support_empty_selection(
+    sample_tree: Path,
+    isolated_home: Path,
+) -> None:
+    engine = SiftEngine([sample_tree], use_cache=False)
+    engine.scan(ScanOptions(include_patterns=["*"]))
+    support = engine.transform_support()
+    assert all(info.count == 0 for info in support.values())
+
+
+def test_transform_support_python_only(
+    sample_tree: Path,
+    isolated_home: Path,
+) -> None:
+    engine = SiftEngine([sample_tree], use_cache=False)
+    engine.scan(ScanOptions(include_patterns=["*.py"]))
+    engine.apply_selection("replace", "*.py")
+    support = engine.transform_support()
+    assert support["remove_comments"].count > 0
+    assert support["remove_docs"].count > 0
+    # .py is strip-unsafe, so strip count must be 0
+    assert support["strip_leading_whitespace"].count == 0
+    assert support["compact_json"].count == 0
+
+
+def test_transform_support_json_only(
+    sample_tree: Path,
+    isolated_home: Path,
+) -> None:
+    # add a .json file first
+    (sample_tree / "config.json").write_text("{}", encoding="utf-8")
+    engine = SiftEngine([sample_tree], use_cache=False)
+    engine.scan(ScanOptions(include_patterns=["*.json"]))
+    engine.apply_selection("replace", "*.json")
+    support = engine.transform_support()
+    assert support["compact_json"].count == 1
+    assert support["remove_comments"].count == 0
+    # .json is strip-safe
+    assert support["strip_leading_whitespace"].count == 1
+
+
+def test_transform_support_mixed_selection(
+    sample_tree: Path,
+    isolated_home: Path,
+) -> None:
+    (sample_tree / "config.json").write_text("{}", encoding="utf-8")
+    engine = SiftEngine([sample_tree], use_cache=False)
+    engine.scan(ScanOptions(include_patterns=["*"]))
+    engine.apply_selection("replace", "*")
+    support = engine.transform_support()
+    assert support["compact_json"].count == 1
+    assert support["remove_comments"].count >= 3  # a.py, b.py, sub/c.py, ignored/d.py
+    # .py unsafe, .json safe, .txt safe → n_strip = 2 (json + notes.txt)
+    assert support["strip_leading_whitespace"].count == 2

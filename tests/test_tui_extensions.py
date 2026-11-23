@@ -10,7 +10,7 @@ from sift.engine import ScanOptions, SiftEngine
 from sift.tui.messages import ExtensionToggleRequested
 from sift.tui.widgets import ExtensionsPane
 
-# --- widget integration ----------------------------------------------
+# --- widget integration ---
 
 
 class _Host(App):

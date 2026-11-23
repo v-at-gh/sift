@@ -22,7 +22,9 @@ def test_missing_output_raises(sample_tree: Path, isolated_home: Path) -> None:
 
 
 def test_stdout_and_output_conflict(
-    sample_tree: Path, tmp_path: Path, isolated_home: Path,
+    sample_tree: Path,
+    tmp_path: Path,
+    isolated_home: Path,
 ) -> None:
     with pytest.raises(SystemExit) as exc:
         cli.main([str(sample_tree), "-o", str(tmp_path / "x"), "--stdout"])
@@ -30,7 +32,9 @@ def test_stdout_and_output_conflict(
 
 
 def test_force_requires_restore(
-    sample_tree: Path, tmp_path: Path, isolated_home: Path,
+    sample_tree: Path,
+    tmp_path: Path,
+    isolated_home: Path,
 ) -> None:
     with pytest.raises(SystemExit) as exc:
         cli.main([str(sample_tree), "-o", str(tmp_path / "x"), "--force"])
@@ -38,15 +42,22 @@ def test_force_requires_restore(
 
 
 def test_bad_file_format_raises_before_scanning(
-    sample_tree: Path, tmp_path: Path, isolated_home: Path,
+    sample_tree: Path,
+    tmp_path: Path,
+    isolated_home: Path,
 ) -> None:
     with pytest.raises(SystemExit) as exc:
-        cli.main([str(sample_tree), "-o", str(tmp_path / "x"), "--file-format", "{bad}"])
+        cli.main(
+            [str(sample_tree), "-o", str(tmp_path / "x"), "--file-format", "{bad}"]
+        )
     assert exc.value.code == 2
 
 
 def test_dry_run_writes_nothing(
-    sample_tree: Path, tmp_path: Path, isolated_home: Path, capsys: pytest.CaptureFixture[str],
+    sample_tree: Path,
+    tmp_path: Path,
+    isolated_home: Path,
+    capsys: pytest.CaptureFixture[str],
 ) -> None:
     out = tmp_path / "d.txt"
     rc = cli.main([str(sample_tree), "--dry-run", "--include", "*.py"])
@@ -55,7 +66,9 @@ def test_dry_run_writes_nothing(
     assert "Dry run:" in capsys.readouterr().err
 
 
-def test_restore_roundtrip(sample_tree: Path, tmp_path: Path, isolated_home: Path) -> None:
+def test_restore_roundtrip(
+    sample_tree: Path, tmp_path: Path, isolated_home: Path
+) -> None:
     out = tmp_path / "d.txt"
     target = tmp_path / "restored"
     cli.main([str(sample_tree), "-o", str(out), "--include", "*.py"])
@@ -65,7 +78,9 @@ def test_restore_roundtrip(sample_tree: Path, tmp_path: Path, isolated_home: Pat
 
 
 def test_restore_refuses_without_force(
-    sample_tree: Path, tmp_path: Path, isolated_home: Path,
+    sample_tree: Path,
+    tmp_path: Path,
+    isolated_home: Path,
 ) -> None:
     out = tmp_path / "d.txt"
     target = tmp_path / "restored"
@@ -78,10 +93,14 @@ def test_restore_refuses_without_force(
 
 
 def test_restore_conflicts_with_output(
-    sample_tree: Path, tmp_path: Path, isolated_home: Path,
+    sample_tree: Path,
+    tmp_path: Path,
+    isolated_home: Path,
 ) -> None:
     out = tmp_path / "d.txt"
     cli.main([str(sample_tree), "-o", str(out), "--include", "*.py"])
     with pytest.raises(SystemExit) as exc:
-        cli.main(["--restore", str(out), str(tmp_path / "t"), "-o", str(tmp_path / "x")])
+        cli.main(
+            ["--restore", str(out), str(tmp_path / "t"), "-o", str(tmp_path / "x")]
+        )
     assert exc.value.code == 2

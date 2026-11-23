@@ -1,0 +1,34 @@
+"""Core module aggregator (re-exports the public API)."""
+
+from .files import (
+    DEFAULT_EXCLUDE_DIRS,
+    DEFAULT_TUI_EXCLUDE_DIRS,
+    SourceFile,
+    collect_files,
+    display_path,
+    expand_format_escapes,
+    glob_matches,
+    is_binary,
+    parse_patterns,
+    validate_roots,
+)
+from .transforms import (
+    C_STYLE_COMMENT_OPTIONS,
+    KOTLIN_EXTENSIONS,
+    PYTHON_EXTENSIONS,
+    compact_json,
+    prepare_content,
+    remove_comments_for_file,
+    remove_docs_for_file,
+    strip_is_unsafe,
+    validate_comment_support,
+    validate_doc_support,
+    _kotlin_available,
+)
+from .dump import (
+    DEFAULT_FILE_FORMAT,
+    DumpError,
+    DumpResult,
+    write_dump_atomic,
+    write_dump_stream,
+)

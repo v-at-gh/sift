@@ -6,6 +6,8 @@ from textual.app import ComposeResult
 from textual.containers import Vertical
 from textual.widgets import Button, Checkbox
 
+from sift.engine import TransformSupport
+
 
 class ActionsPane(Vertical):
     """Transform checkboxes and dump trigger, collapsible via ``a``."""
@@ -77,3 +79,29 @@ class ActionsPane(Vertical):
 
     def is_hidden(self) -> bool:
         return self.has_class("-hidden")
+
+    def set_support(self, support: dict[str, TransformSupport]) -> None:
+        """Enable/disable transform checkboxes from engine state.
+
+        The checked value is preserved; only ``disabled`` is flipped. This
+        way a user who checked "compact JSON" with .json files selected,
+        then switched to .py, sees the checkbox disabled-but-checked — and
+        gets it back enabled with the same value when they return to .json.
+        """
+        mapping = {
+            "remove_comments": ("#remove-comments", "Comments"),
+            "remove_docs": ("#remove-docs", "Docs"),
+            "compact_json": ("#compact-json", "JSON"),
+            "strip_leading_whitespace": ("#strip-whitespace", "WS"),
+        }
+
+        for name, (css_id, base_label) in mapping.items():
+            info = support.get(name)
+            cb = self.query_one(css_id, Checkbox)
+
+            if info is None or not info.available:
+                cb.disabled = True
+                cb.label = f"{base_label} (0)"
+            else:
+                cb.disabled = False
+                cb.label = f"{base_label} ({info.count})"

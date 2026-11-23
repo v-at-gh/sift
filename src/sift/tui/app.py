@@ -30,7 +30,7 @@ from ..engine import DumpOptions, ScanOptions, SiftEngine
 from ..config import SiftConfig, load_config, resolve_scan
 from .bindings import build_bindings
 from .screens import OverwriteConfirmationScreen
-from .screens.overwrite import DumpModalScreen
+from .screens.dialogs import DumpModalScreen
 from .messages import (
     CurrentFileChanged,
     DirectoryToggleRequested,
@@ -48,7 +48,7 @@ from .widgets import (
 )
 from .widgets.file_table import MAX_TABLE_ROWS
 
-# --- main app -------------------------------------------------------------
+# --- main app ---
 
 VIEW_FILTER_DEBOUNCE = 0.25
 SELECTION_COUNT_DEBOUNCE = 0.15
@@ -88,7 +88,7 @@ class SiftApp(App[None]):
         self._match_count_timer = None
         self._previous_tab = "tree-tab"
 
-    # --- composition -------------------------------------------------
+    # --- composition ---
 
     def compose(self) -> ComposeResult:
         yield Header()
@@ -120,7 +120,7 @@ class SiftApp(App[None]):
         yield Static("", id="status")
         yield Footer()
 
-    # --- lifecycle ----------------------------------------------------
+    # --- lifecycle ---
 
     def on_mount(self) -> None:
         roots = list(self._roots) or list(self._config.scan.roots or []) or [Path.cwd()]
@@ -175,9 +175,10 @@ class SiftApp(App[None]):
         self.query_one(FileTreeView).rebuild(engine)
         self.query_one(FileTableView).rebuild(engine)
         self._update_summary()
+        self.query_one(ActionsPane).set_support(engine.transform_support())
         self.query_one("#file-tree", DataTable).focus()
 
-    # --- extension toggle -------------------------------------------
+    # --- extension toggle ---
 
     def _toggle_extension(self, ext: str) -> None:
         if self.engine is None:
@@ -188,7 +189,7 @@ class SiftApp(App[None]):
         self.query_one(ExtensionsPane).rebuild(self.engine)
         self._update_summary()
 
-    # --- selection apply -------------------------------------------
+    # --- selection apply ---
 
     def _apply_selection(self, mode: str) -> None:
         if self.engine is None:
@@ -205,7 +206,7 @@ class SiftApp(App[None]):
         self._refresh_selection_labels()
         self.notify(f"{mode.capitalize()}: {n} file(s)", timeout=3)
 
-    # --- actions ----------------------------------------------------
+    # --- actions ---
 
     def action_toggle_current(self) -> None:
         if isinstance(self.focused, Input):
@@ -371,7 +372,7 @@ class SiftApp(App[None]):
     def action_ignore_ctrl_q(self) -> None:
         pass
 
-    # --- tab / input events -----------------------------------------
+    # --- tab / input events ---
 
     @on(TabbedContent.TabActivated)
     def on_tab_activated(self, event: TabbedContent.TabActivated) -> None:
@@ -451,7 +452,7 @@ class SiftApp(App[None]):
         elif event.button.id == "quit-button":
             self.exit()
 
-    # --- coordinated refresh -------------------------------------
+    # --- coordinated refresh ---
 
     def _refresh_selection_labels(self) -> None:
         if self.engine is None:
@@ -460,6 +461,7 @@ class SiftApp(App[None]):
         self.query_one(FileTreeView).refresh_markers(self.engine)
         self.query_one(ExtensionsPane).rebuild(self.engine)
         self._update_summary()
+        self.query_one(ActionsPane).set_support(self.engine.transform_support())
 
     def _invalidate_views(self) -> None:
         self._dirty_views = {"tree", "table"}
@@ -476,7 +478,7 @@ class SiftApp(App[None]):
             self.query_one(FileTableView).rebuild(self.engine)
             self._dirty_views.discard("table")
 
-    # --- directory toggle in tree --------------------------------
+    # --- directory toggle in tree ---
 
     def _toggle_file(self, f: SourceFile) -> None:
         try:
@@ -485,7 +487,7 @@ class SiftApp(App[None]):
             return
         self._refresh_selection_labels()
 
-    # --- debounced filters ---------------------------------------
+    # --- debounced filters ---
 
     @on(Input.Changed)
     def on_filter_changed(self, event: Input.Changed) -> None:
@@ -524,7 +526,7 @@ class SiftApp(App[None]):
         label = f"Matches: {count}" if expr else "Matches: —"
         self.query_one("#match-count", Label).update(label)
 
-    # --- status bar ----------------------------------------------
+    # --- status bar ---
 
     def _update_summary(self) -> None:
         if self.engine is None:
@@ -558,6 +560,22 @@ class SiftApp(App[None]):
             lambda output: self._on_dump_path(output, selected),
         )
 
+    def _effective(self, checkbox_id: str) -> bool:
+        """Returns True only if the checkbox is checked AND not disabled."""
+        cb = self.query_one(checkbox_id, Checkbox)
+        return cb.value and not cb.disabled
+
+    def _build_effective_dump_options(self) -> DumpOptions:
+        """Builds DumpOptions, ignoring checkboxes that are disabled by the UI."""
+        return DumpOptions(
+            absolute_paths=self._config.dump.absolute_paths,
+            file_format=self._config.dump.file_format,
+            remove_comments=self._effective("#remove-comments"),
+            remove_docs=self._effective("#remove-docs"),
+            compact_json_files=self._effective("#compact-json"),
+            strip_leading_whitespace=self._effective("#strip-whitespace"),
+        )
+
     def _on_dump_path(self, output: Path | None, selected: list[SourceFile]) -> None:
         if output is None:
             return
@@ -576,16 +594,7 @@ class SiftApp(App[None]):
             self.notify("No files to write (output file excluded).", severity="warning")
             return
 
-        opts = DumpOptions(
-            absolute_paths=self._config.dump.absolute_paths,
-            file_format=self._config.dump.file_format,
-            remove_comments=self.query_one("#remove-comments", Checkbox).value,
-            remove_docs=self.query_one("#remove-docs", Checkbox).value,
-            compact_json_files=self.query_one("#compact-json", Checkbox).value,
-            strip_leading_whitespace=self.query_one(
-                "#strip-whitespace", Checkbox
-            ).value,
-        )
+        opts = self._build_effective_dump_options()
 
         try:
             if opts.remove_comments:
@@ -602,48 +611,8 @@ class SiftApp(App[None]):
                 lambda ok: self._on_overwrite_confirmation(ok, selected, output, opts),
             )
             return
+
         self._write_dump(selected, output, opts)
-
-    def _execute_dump(self, path: Path, selected: list[SourceFile]) -> None:
-        if path.exists() and path.is_dir():
-            self.notify(f"Output is a directory: {path}", severity="error")
-            return
-
-        try:
-            dest = path.resolve()
-            selected = [f for f in selected if f.path.resolve() != dest]
-        except OSError:
-            pass
-
-        if not selected:
-            self.notify("No files to write (output file excluded).", severity="warning")
-            return
-
-        opts = DumpOptions(
-            absolute_paths=self._config.dump.absolute_paths,
-            file_format=self._config.dump.file_format,
-            remove_comments=self.query_one("#remove-comments", Checkbox).value,
-            remove_docs=self.query_one("#remove-docs", Checkbox).value,
-            compact_json_files=self.query_one("#compact-json", Checkbox).value,
-            strip_leading_whitespace=self.query_one(
-                "#strip-whitespace", Checkbox
-            ).value,
-        )
-        try:
-            if opts.remove_comments:
-                validate_comment_support(selected)
-            if opts.remove_docs:
-                validate_doc_support(selected)
-        except (OSError, ValueError) as exc:
-            self.notify(str(exc), title="Could not create dump", severity="error")
-            return
-        if path.exists() or path.is_symlink():
-            self.push_screen(
-                OverwriteConfirmationScreen(path),
-                lambda ok: self._on_overwrite_confirmation(ok, selected, path, opts),
-            )
-            return
-        self._write_dump(selected, path, opts)
 
     def _on_overwrite_confirmation(self, ok, selected, output, opts) -> None:
         if ok:
@@ -694,54 +663,3 @@ class SiftApp(App[None]):
         self.query_one(LogPane).log_message(
             f"dump written: {n} file(s) → {output}", level="info"
         )
-
-
-class DumpModalScreen(ModalScreen[Path | None]):
-    """Asks for output path and confirms write."""
-
-    BINDINGS = [("escape", "cancel", "Cancel")]
-
-    CSS = """
-    DumpModalScreen { align: center middle; background: $background 65%; }
-    #dump-dialog {
-        width: 72; max-width: 90%; height: auto;
-        border: round $primary; background: $surface; padding: 1 2;
-    }
-    #dump-dialog Label { margin-top: 1; }
-    #dump-dialog Input { margin-bottom: 1; }
-    #dump-buttons { align-horizontal: right; height: 3; }
-    """
-
-    def __init__(self, default_path: str) -> None:
-        super().__init__()
-        self.default_path = default_path
-
-    def compose(self) -> ComposeResult:
-        with Vertical(id="dump-dialog"):
-            yield Label("Output file path:")
-            yield Input(value=self.default_path, id="dump-path-input")
-            with Horizontal(id="dump-buttons"):
-                yield Button("Save", variant="primary", id="dump-save")
-                yield Button("Cancel", id="dump-cancel")
-
-    def on_mount(self) -> None:
-        self.query_one("#dump-path-input", Input).focus()
-
-    @on(Button.Pressed)
-    def on_button(self, event: Button.Pressed) -> None:
-        if event.button.id == "dump-save":
-            self._submit()
-        else:
-            self.dismiss(None)
-
-    @on(Input.Submitted)
-    def on_submit(self, event: Input.Submitted) -> None:
-        self._submit()
-
-    def _submit(self) -> None:
-        path = self.query_one("#dump-path-input", Input).value.strip()
-        if path:
-            self.dismiss(Path(path).expanduser().absolute())
-
-    def action_cancel(self) -> None:
-        self.dismiss(None)

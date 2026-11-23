@@ -24,6 +24,7 @@ from .restore import restore_dump
 @dataclass
 class ScanOptions:
     """Concrete patterns. The engine applies them verbatim; no defaults."""
+
     include_patterns: list[str] = field(default_factory=list)
     exclude_patterns: list[str] = field(default_factory=list)
     exclude_dir_patterns: list[str] = field(default_factory=list)
@@ -37,6 +38,18 @@ class DumpOptions:
     remove_docs: bool = False
     compact_json_files: bool = False
     strip_leading_whitespace: bool = False
+
+
+@dataclass(frozen=True)
+class TransformSupport:
+    """How a transform applies to the current selection."""
+
+    count: int  # selected files this transform can modify
+    total: int  # total selected files
+
+    @property
+    def available(self) -> bool:
+        return self.count > 0
 
 
 class SiftEngine:
@@ -64,7 +77,7 @@ class SiftEngine:
         self._dir_mtimes: dict[Path, int] | None = None
         self._dir_ctimes: dict[Path, int] | None = None
 
-    # --- caches ------------------------------------------------------
+    # --- caches ---
 
     def _invalidate_view(self) -> None:
         self._visible_cache = None
@@ -160,17 +173,19 @@ class SiftEngine:
         self.selection = SelectionModel(self.files)
         return self.files
 
-    # --- view cache invalidation on mutations ------------------------
+    # --- view cache invalidation on mutations ---
 
     def set_view_patterns(self, expr: str) -> None:
         self._require_scan("set_view_patterns").view.set_patterns(expr)
         self._invalidate_view()
 
     def set_extension_visible(self, ext: str, visible: bool) -> None:
-        self._require_scan("set_extension_visible").view.set_extension_enabled(ext, visible)
+        self._require_scan("set_extension_visible").view.set_extension_enabled(
+            ext, visible
+        )
         self._invalidate_view()
 
-    # --- fast accessors ----------------------------------------------
+    # --- fast accessors ---
 
     def visible_files(self) -> list[SourceFile]:
         if self._visible_cache is None:
@@ -212,26 +227,30 @@ class SiftEngine:
         self.visible_files()
         subdirs = sorted(self._dir_children.get(directory, set()))
         files = [
-            f for f in self._files_under_cache.get(directory, [])
+            f
+            for f in self._files_under_cache.get(directory, [])
             if f.path.parent == directory
         ]
         return subdirs, files
 
-    # --- selection invalidation --------------------------------------
+    # --- selection invalidation ---
 
     def toggle_file(self, source_file: SourceFile) -> None:
         self._require_scan("toggle_file").selection.toggle_file(source_file)
         self._invalidate_selection_counts()
 
     def set_files_selected(
-        self, files: Iterable[SourceFile], selected: bool,
+        self,
+        files: Iterable[SourceFile],
+        selected: bool,
     ) -> None:
         self._require_scan("set_files_selected").selection.set_files_selected(
-            list(files), selected,
+            list(files),
+            selected,
         )
         self._invalidate_selection_counts()
 
-    # --- selection -------------------------------------------------------
+    # --- selection ---
 
     def apply_selection(self, mode: str, expr: str) -> int:
         n = self._require_scan("apply_selection").selection.apply_pattern(mode, expr)
@@ -245,7 +264,8 @@ class SiftEngine:
 
     def set_file_selected(self, source_file: SourceFile, selected: bool) -> None:
         self._require_scan("set_file_selected").selection.set_files_selected(
-            [source_file], selected,
+            [source_file],
+            selected,
         )
         self._invalidate_selection_counts()
 
@@ -254,7 +274,7 @@ class SiftEngine:
             return []
         return self.selection.selected_files()
 
-    # --- helper ----------------------------------------------------------
+    # --- helper ---
 
     def _require_scan(self, operation: str) -> "SiftEngine":
         if self.view is None or self.selection is None:
@@ -294,3 +314,59 @@ class SiftEngine:
             return compute_checksum(source_file.path)
         with Cache(self.cache_path) as cache:
             return cache.checksum_for(source_file.path)
+
+    def transform_support(self) -> dict[str, TransformSupport]:
+        """Applicability of each dump transform to the current selection.
+
+        Counts only files the transform will actually modify. Kotlin files
+        count as comment-capable only when the ``kotlin`` extra is installed.
+        Empty selection yields zero counts for every transform.
+        """
+        from .core import (
+            C_STYLE_COMMENT_OPTIONS,
+            KOTLIN_EXTENSIONS,
+            PYTHON_EXTENSIONS,
+            strip_is_unsafe,
+            _kotlin_available,
+        )
+
+        selected = self.selected_files() if self.selection else []
+        total = len(selected)
+        if total == 0:
+            return {
+                name: TransformSupport(0, 0)
+                for name in (
+                    "remove_comments",
+                    "remove_docs",
+                    "compact_json",
+                    "strip_leading_whitespace",
+                )
+            }
+
+        kotlin_ok = _kotlin_available()
+        n_comments = n_docs = n_json = n_strip = 0
+        for f in selected:
+            ext = f.extension
+            if (
+                ext in PYTHON_EXTENSIONS
+                or (ext in KOTLIN_EXTENSIONS and kotlin_ok)
+                or (ext in C_STYLE_COMMENT_OPTIONS)
+            ):
+                n_comments += 1
+            if (
+                ext in PYTHON_EXTENSIONS
+                or (ext in KOTLIN_EXTENSIONS and kotlin_ok)
+                or (ext == ".rs" or (ext in C_STYLE_COMMENT_OPTIONS and ext != ".go"))
+            ):
+                n_docs += 1
+            if ext == ".json":
+                n_json += 1
+            if not strip_is_unsafe(f.path):
+                n_strip += 1
+
+        return {
+            "remove_comments": TransformSupport(n_comments, total),
+            "remove_docs": TransformSupport(n_docs, total),
+            "compact_json": TransformSupport(n_json, total),
+            "strip_leading_whitespace": TransformSupport(n_strip, total),
+        }

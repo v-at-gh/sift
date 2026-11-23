@@ -1,0 +1,158 @@
+"""Dump writing and error reporting."""
+
+from __future__ import annotations
+
+import os
+import tempfile
+from collections.abc import Callable
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Iterable, TextIO
+
+from ..markers import make_markers
+from .files import SourceFile, _is_output_file, display_path
+from .transforms import prepare_content
+
+DEFAULT_FILE_FORMAT = "{opener}\n{content}{closer}\n"
+
+
+@dataclass(frozen=True, slots=True)
+class DumpError:
+    path: Path
+    message: str
+    kind: str
+
+
+@dataclass(frozen=True, slots=True)
+class DumpResult:
+    written: int
+    errors: tuple[DumpError, ...] = ()
+
+
+def write_dump_stream(
+    files: Iterable[SourceFile],
+    stream: TextIO,
+    *,
+    absolute_paths: bool = False,
+    file_format: str = DEFAULT_FILE_FORMAT,
+    remove_comments: bool = False,
+    remove_docs: bool = False,
+    compact_json_files: bool = False,
+    strip_leading_whitespace: bool = False,
+    output_path: Path | None = None,
+    on_error: Callable[[DumpError], None] | None = None,
+) -> DumpResult:
+    """Write selected files to a stream; collect non-fatal per-file errors.
+
+    Transform errors (invalid JSON when --compact-json, unparsable Python
+    when --remove-comments) are recorded as ``kind="transform"`` and the
+    file is written **unmodified**. Read errors skip the file.
+    """
+    written = 0
+    errors: list[DumpError] = []
+
+    def report(err: DumpError) -> None:
+        errors.append(err)
+        if on_error is not None:
+            on_error(err)
+
+    for source_file in files:
+        if output_path is not None and _is_output_file(source_file, output_path):
+            continue
+        try:
+            with source_file.path.open("r", encoding="utf-8", newline="") as source:
+                original = source.read()
+        except (OSError, UnicodeError) as exc:
+            report(
+                DumpError(
+                    path=source_file.path,
+                    message=f"cannot read source file: {exc}",
+                    kind="read",
+                )
+            )
+            continue
+
+        try:
+            content = prepare_content(
+                original,
+                source_file.path,
+                remove_comments=remove_comments,
+                remove_docs=remove_docs,
+                compact_json_files=compact_json_files,
+                strip_leading_whitespace=strip_leading_whitespace,
+            )
+        except ValueError as exc:
+            report(
+                DumpError(
+                    path=source_file.path,
+                    message=f"transform skipped: {exc}",
+                    kind="transform",
+                )
+            )
+            content = original
+
+        display = display_path(source_file, absolute_paths)
+        opener, closer = make_markers(display, content)
+        stream.write(
+            file_format.format(
+                path=display,
+                content=content,
+                end="END-SIFT",
+                opener=opener,
+                closer=closer,
+            )
+        )
+        written += 1
+
+    return DumpResult(written=written, errors=tuple(errors))
+
+
+def write_dump_atomic(
+    files: Iterable[SourceFile],
+    output_path: Path,
+    *,
+    absolute_paths: bool = False,
+    file_format: str = DEFAULT_FILE_FORMAT,
+    remove_comments: bool = False,
+    remove_docs: bool = False,
+    compact_json_files: bool = False,
+    strip_leading_whitespace: bool = False,
+    on_error: Callable[[DumpError], None] | None = None,
+) -> DumpResult:
+    output_path = output_path.expanduser().absolute()
+    if output_path.exists() and output_path.is_dir():
+        raise ValueError(f"output path is a directory: {output_path}")
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+    temporary_path: str | None = None
+    try:
+        with tempfile.NamedTemporaryFile(
+            mode="w",
+            encoding="utf-8",
+            newline="",
+            dir=output_path.parent,
+            prefix=f".{output_path.name}.",
+            suffix=".tmp",
+            delete=False,
+        ) as output:
+            temporary_path = output.name
+            result = write_dump_stream(
+                files,
+                output,
+                absolute_paths=absolute_paths,
+                file_format=file_format,
+                remove_comments=remove_comments,
+                remove_docs=remove_docs,
+                compact_json_files=compact_json_files,
+                strip_leading_whitespace=strip_leading_whitespace,
+                output_path=output_path,
+                on_error=on_error,
+            )
+        os.replace(temporary_path, output_path)
+        return result
+    except Exception:
+        if temporary_path is not None:
+            try:
+                os.unlink(temporary_path)
+            except OSError:
+                pass
+        raise

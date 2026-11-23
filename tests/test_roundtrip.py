@@ -26,7 +26,9 @@ def test_full_roundtrip(sample_tree: Path, tmp_path: Path, isolated_home: Path) 
 
 
 def test_self_dump_with_embedded_marker(
-    sample_tree: Path, tmp_path: Path, isolated_home: Path,
+    sample_tree: Path,
+    tmp_path: Path,
+    isolated_home: Path,
 ) -> None:
     tricky = sample_tree / "tricky.py"
     tricky.write_text('S = "<<<END-SIFT>>>"\n', encoding="utf-8")
@@ -41,4 +43,6 @@ def test_self_dump_with_embedded_marker(
     assert "<<<END-SIFT:" in text  # nonced form used
 
     SiftEngine.restore(out, target)
-    assert (target / "tricky.py").read_text(encoding="utf-8") == tricky.read_text(encoding="utf-8")
+    assert (target / "tricky.py").read_text(encoding="utf-8") == tricky.read_text(
+        encoding="utf-8"
+    )

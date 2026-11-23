@@ -1,5 +1,5 @@
 """Modals and full-screen dialogs."""
 
-from .overwrite import OverwriteConfirmationScreen
+from .dialogs import OverwriteConfirmationScreen
 
 __all__ = ["OverwriteConfirmationScreen"]

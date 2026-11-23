@@ -35,7 +35,8 @@ def test_lookup_size_mismatch_returns_none(isolated_home: Path, tmp_path: Path) 
 
 
 def test_record_stat_preserves_checksum_when_unchanged(
-    isolated_home: Path, tmp_path: Path,
+    isolated_home: Path,
+    tmp_path: Path,
 ) -> None:
     path = tmp_path / "f.txt"
     path.write_text("hello", encoding="utf-8")
@@ -50,7 +51,8 @@ def test_record_stat_preserves_checksum_when_unchanged(
 
 
 def test_record_stat_invalidates_checksum_on_size_change(
-    isolated_home: Path, tmp_path: Path,
+    isolated_home: Path,
+    tmp_path: Path,
 ) -> None:
     path = tmp_path / "f.txt"
     path.write_text("hello", encoding="utf-8")
@@ -95,7 +97,9 @@ def test_schema_version_mismatch_raises(isolated_home: Path) -> None:
 
 
 def test_checksum_for_caches_result(
-    isolated_home: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+    isolated_home: Path,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     path = tmp_path / "f.txt"
     path.write_text("hello", encoding="utf-8")

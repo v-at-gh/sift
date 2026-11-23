@@ -1,46 +1,18 @@
-"""Core file discovery and dump-writing logic, independent of CLI and TUI."""
+"""Language-aware source transformations and text manipulation."""
 
 from __future__ import annotations
 
 import ast
-import fnmatch
 import io
 import json
-import os
 import re
 import sys
-import tempfile
 import tokenize
-from collections.abc import Callable
-from dataclasses import dataclass
 from pathlib import Path
-from typing import Iterable, TextIO
+from typing import Iterable
 
-import stat as _stat
-from .cache import Cache
-from .markers import make_markers
+from .files import SourceFile
 
-DEFAULT_FILE_FORMAT = "{opener}\n{content}{closer}\n"
-DEFAULT_EXCLUDE_DIRS = [
-    ".git",
-    ".hg",
-    ".svn",
-    ".idea",
-    ".gradle",
-    ".venv",
-    "venv",
-    "env",
-    "node_modules",
-    "build",
-    "dist",
-    "target",
-    "__pycache__",
-    ".pytest_cache",
-    ".mypy_cache",
-    ".ruff_cache",
-    "site-packages",
-]
-DEFAULT_TUI_EXCLUDE_DIRS = DEFAULT_EXCLUDE_DIRS
 LEADING_WHITESPACE_RE = re.compile(r"^[^\S\r\n]+", re.MULTILINE)
 
 PYTHON_EXTENSIONS = {".py", ".pyi", ".pyw"}
@@ -73,226 +45,16 @@ C_STYLE_COMMENT_OPTIONS[".go"] = {
     "backtick_mode": "raw",
 }
 
-# Formats where leading whitespace is semantic. --strip-leading-whitespace
-# silently skips files with these extensions / names, leaving them untouched.
 STRIP_UNSAFE_EXTENSIONS = frozenset(
-    {
-        ".py",
-        ".pyi",
-        ".pyw",
-        ".yaml",
-        ".yml",
-        ".mk",
-        ".md",
-        ".markdown",
-        ".rst",
-    }
+    {".py", ".pyi", ".pyw", ".yaml", ".yml", ".mk", ".md", ".markdown", ".rst"}
 )
-STRIP_UNSAFE_FILENAMES = frozenset(
-    {
-        "makefile",
-        "gnumakefile",
-        "bsdmakefile",
-    }
-)
+STRIP_UNSAFE_FILENAMES = frozenset({"makefile", "gnumakefile", "bsdmakefile"})
 
 
 def strip_is_unsafe(path: Path) -> bool:
-    """True if leading-whitespace stripping would change file semantics."""
     if path.suffix.lower() in STRIP_UNSAFE_EXTENSIONS:
         return True
     return path.name.lower() in STRIP_UNSAFE_FILENAMES
-
-
-def is_binary(path: Path, probe_size: int = 8192) -> bool:
-    """Heuristic: a NUL byte in the first *probe_size* bytes marks binary.
-
-    Matches the convention used by git and ripgrep. A missing or
-    unreadable file returns False (the caller's own read will surface
-    the real error).
-    """
-    try:
-        with path.open("rb") as handle:
-            chunk = handle.read(probe_size)
-    except OSError:
-        return False
-    return b"\x00" in chunk
-
-
-@dataclass(frozen=True, slots=True)
-class SourceFile:
-    """A discovered file and its path relative to the root that found it."""
-
-    path: Path
-    root: Path
-    relative_path: str
-    size: int = 0
-    mtime_ns: int = 0
-    ctime_ns: int = 0
-
-    @property
-    def extension(self) -> str:
-        """Lowercase suffix, or an empty string for extensionless files."""
-        return self.path.suffix.lower()
-
-    @property
-    def identity(self) -> str:
-        """Stable identity used by selection models; does not resolve symlinks."""
-        return os.path.abspath(self.path)
-
-
-@dataclass(frozen=True, slots=True)
-class DumpError:
-    """A per-file problem encountered while writing a dump.
-
-    ``kind="read"``     — file could not be read; it is skipped.
-    ``kind="transform"`` — a content transform failed; original content is kept.
-    """
-
-    path: Path
-    message: str
-    kind: str  # "read" | "transform"
-
-
-@dataclass(frozen=True, slots=True)
-class DumpResult:
-    written: int
-    errors: tuple[DumpError, ...] = ()
-
-
-def validate_roots(raw_roots: Iterable[str | Path]) -> list[Path]:
-    """Expand and validate all root paths, failing if any are not directories."""
-    roots: list[Path] = []
-    for raw_root in raw_roots:
-        root = Path(raw_root).expanduser().absolute()
-        if not root.exists():
-            raise ValueError(f"source path does not exist: {root}")
-        if not root.is_dir():
-            raise ValueError(f"source path is not a directory: {root}")
-        roots.append(root)
-    if not roots:
-        raise ValueError("at least one source directory is required")
-    return roots
-
-
-def parse_patterns(values: list[str] | None) -> list[str]:
-    """Parse repeated glob arguments and comma/brace-separated pattern lists."""
-    patterns: list[str] = []
-    for value in values or []:
-        value = value.strip()
-        if value.startswith("{") and value.endswith("}"):
-            value = value[1:-1]
-        patterns.extend(item.strip() for item in value.split(",") if item.strip())
-    return patterns
-
-
-def expand_format_escapes(value: str) -> str:
-    """Expand common backslash escapes without damaging non-ASCII text."""
-    replacements = {"n": "\n", "r": "\r", "t": "\t", "\\": "\\"}
-    result: list[str] = []
-    i = 0
-    while i < len(value):
-        if value[i] == "\\" and i + 1 < len(value) and value[i + 1] in replacements:
-            result.append(replacements[value[i + 1]])
-            i += 2
-        else:
-            result.append(value[i])
-            i += 1
-    return "".join(result)
-
-
-def glob_matches(name: str, relative_path: str, patterns: Iterable[str]) -> bool:
-    """Match glob against basename, or root-relative path when pattern has '/'."""
-    for pattern in patterns:
-        candidate = relative_path if "/" in pattern else name
-        if fnmatch.fnmatchcase(candidate, pattern):
-            return True
-    return False
-
-
-def collect_files(
-    roots: list[Path],
-    output_path: Path | None = None,
-    include_patterns: list[str] | None = None,
-    exclude_patterns: list[str] | None = None,
-    exclude_dir_patterns: list[str] | None = None,
-    cache: Cache | None = None,
-) -> list[SourceFile]:
-    """Discover files matching glob rules without following symlinks.
-
-    Discovery preserves the native `os.scandir` order, which is broadly similar to
-    the old `find`-based script. Callers can sort a separate presentation copy.
-    """
-    if not include_patterns:
-        include_patterns = ["*"]
-    exclude_patterns = exclude_patterns or []
-    exclude_dir_patterns = exclude_dir_patterns or []
-
-    files: list[SourceFile] = []
-    seen: set[str] = set()
-    output_absolute = os.path.abspath(output_path) if output_path is not None else None
-    try:
-        output_resolved = output_path.resolve() if output_path is not None else None
-    except OSError:
-        output_resolved = output_path
-
-    def walk(root: Path, directory: Path) -> None:
-        try:
-            with os.scandir(directory) as iterator:
-                entries = list(iterator)
-        except OSError as exc:
-            raise OSError(f"cannot read directory {directory}: {exc}") from exc
-
-        for entry in entries:
-            path = Path(entry.path)
-            relative = path.relative_to(root).as_posix()
-            try:
-                st = entry.stat(follow_symlinks=False)
-            except OSError as exc:
-                raise OSError(f"cannot stat {path}: {exc}") from exc
-
-            if _stat.S_ISDIR(st.st_mode):
-                if not glob_matches(entry.name, relative, exclude_dir_patterns):
-                    walk(root, path)
-                continue
-
-            if not _stat.S_ISREG(st.st_mode):
-                continue
-            if glob_matches(entry.name, relative, exclude_patterns):
-                continue
-            if not glob_matches(entry.name, relative, include_patterns):
-                continue
-
-            absolute = os.path.abspath(path)
-            if output_absolute is not None and absolute == output_absolute:
-                continue
-            if output_resolved is not None:
-                try:
-                    if path.resolve() == output_resolved:
-                        continue
-                except OSError:
-                    pass
-
-            if absolute not in seen:
-                seen.add(absolute)
-                if cache is not None:
-                    cache.record_stat(absolute, st)
-                files.append(
-                    SourceFile(
-                        path=path,
-                        root=root,
-                        relative_path=relative,
-                        size=st.st_size,
-                        mtime_ns=st.st_mtime_ns,
-                        ctime_ns=st.st_ctime_ns,
-                    )
-                )
-
-    for root in roots:
-        if glob_matches(root.name, ".", exclude_dir_patterns):
-            continue
-        walk(root, root)
-    return files
 
 
 def blank_comment_spans(source: str, spans: list[tuple[int, int]]) -> str:
@@ -372,7 +134,14 @@ def blank_comment_byte_spans(source: str, spans: list[tuple[int, int]]) -> str:
     return encoded.decode("utf-8")
 
 
-_KOTLIN_PARSER = None
+def _kotlin_available() -> bool:
+    """True if the optional kotlin tree-sitter dependency is importable."""
+    try:
+        import tree_sitter_kotlin  # noqa: F401
+        import tree_sitter  # noqa: F401
+    except ImportError:
+        return False
+    return True
 
 
 def get_kotlin_parser():
@@ -841,143 +610,3 @@ def prepare_content(
     if strip_leading_whitespace and not strip_is_unsafe(path):
         source = LEADING_WHITESPACE_RE.sub("", source)
     return source
-
-
-def display_path(source_file: SourceFile, absolute_paths: bool = False) -> str:
-    return str(source_file.path) if absolute_paths else source_file.relative_path
-
-
-def _is_output_file(source_file: SourceFile, output_path: Path) -> bool:
-    try:
-        return source_file.path.resolve() == output_path.resolve()
-    except OSError:
-        return os.path.abspath(source_file.path) == os.path.abspath(output_path)
-
-
-def write_dump_stream(
-    files: Iterable[SourceFile],
-    stream: TextIO,
-    *,
-    absolute_paths: bool = False,
-    file_format: str = DEFAULT_FILE_FORMAT,
-    remove_comments: bool = False,
-    remove_docs: bool = False,
-    compact_json_files: bool = False,
-    strip_leading_whitespace: bool = False,
-    output_path: Path | None = None,
-    on_error: Callable[[DumpError], None] | None = None,
-) -> DumpResult:
-    """Write selected files to a stream; collect non-fatal per-file errors.
-
-    Transform errors (invalid JSON when --compact-json, unparsable Python
-    when --remove-comments) are recorded as ``kind="transform"`` and the
-    file is written **unmodified**. Read errors skip the file.
-    """
-    written = 0
-    errors: list[DumpError] = []
-
-    def report(err: DumpError) -> None:
-        errors.append(err)
-        if on_error is not None:
-            on_error(err)
-
-    for source_file in files:
-        if output_path is not None and _is_output_file(source_file, output_path):
-            continue
-        try:
-            with source_file.path.open("r", encoding="utf-8", newline="") as source:
-                original = source.read()
-        except (OSError, UnicodeError) as exc:
-            report(
-                DumpError(
-                    path=source_file.path,
-                    message=f"cannot read source file: {exc}",
-                    kind="read",
-                )
-            )
-            continue
-
-        try:
-            content = prepare_content(
-                original,
-                source_file.path,
-                remove_comments=remove_comments,
-                remove_docs=remove_docs,
-                compact_json_files=compact_json_files,
-                strip_leading_whitespace=strip_leading_whitespace,
-            )
-        except ValueError as exc:
-            report(
-                DumpError(
-                    path=source_file.path,
-                    message=f"transform skipped: {exc}",
-                    kind="transform",
-                )
-            )
-            content = original
-
-        display = display_path(source_file, absolute_paths)
-        opener, closer = make_markers(display, content)
-        stream.write(
-            file_format.format(
-                path=display,
-                content=content,
-                end="END-SIFT",
-                opener=opener,
-                closer=closer,
-            )
-        )
-        written += 1
-
-    return DumpResult(written=written, errors=tuple(errors))
-
-
-def write_dump_atomic(
-    files: Iterable[SourceFile],
-    output_path: Path,
-    *,
-    absolute_paths: bool = False,
-    file_format: str = DEFAULT_FILE_FORMAT,
-    remove_comments: bool = False,
-    remove_docs: bool = False,
-    compact_json_files: bool = False,
-    strip_leading_whitespace: bool = False,
-    on_error: Callable[[DumpError], None] | None = None,
-) -> DumpResult:
-    output_path = output_path.expanduser().absolute()
-    if output_path.exists() and output_path.is_dir():
-        raise ValueError(f"output path is a directory: {output_path}")
-    output_path.parent.mkdir(parents=True, exist_ok=True)
-    temporary_path: str | None = None
-    try:
-        with tempfile.NamedTemporaryFile(
-            mode="w",
-            encoding="utf-8",
-            newline="",
-            dir=output_path.parent,
-            prefix=f".{output_path.name}.",
-            suffix=".tmp",
-            delete=False,
-        ) as output:
-            temporary_path = output.name
-            result = write_dump_stream(
-                files,
-                output,
-                absolute_paths=absolute_paths,
-                file_format=file_format,
-                remove_comments=remove_comments,
-                remove_docs=remove_docs,
-                compact_json_files=compact_json_files,
-                strip_leading_whitespace=strip_leading_whitespace,
-                output_path=output_path,
-                on_error=on_error,
-            )
-        os.replace(temporary_path, output_path)
-        return result
-    except Exception:
-        if temporary_path is not None:
-            try:
-                os.unlink(temporary_path)
-            except OSError:
-                pass
-        raise

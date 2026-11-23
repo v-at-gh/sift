@@ -46,7 +46,7 @@ class ExtensionsPane(Vertical):
         table.show_row_labels = False
         yield table
 
-    # --- public API ------------------------------------------------
+    # --- public API ---
 
     def rebuild(self, engine: SiftEngine) -> None:
         prev_ext = self.current_extension()
@@ -65,7 +65,10 @@ class ExtensionsPane(Vertical):
             enabled = engine.view.is_extension_enabled(ext)
             total, selected = counts.get(ext, (0, 0))
             row, width = styled_extension_row(
-                ext, enabled=enabled, total=total, selected=selected,
+                ext,
+                enabled=enabled,
+                total=total,
+                selected=selected,
             )
             widest = max(widest, width)
             row_key = f"ext:{ext}"
@@ -80,7 +83,9 @@ class ExtensionsPane(Vertical):
         if prev_ext is not None and prev_ext in self._row_keys:
             table.move_cursor(
                 row=index_of[self._row_keys[prev_ext]],
-                column=0, animate=False, scroll=False,
+                column=0,
+                animate=False,
+                scroll=False,
             )
 
     # def rebuild(self, engine: SiftEngine) -> None:
@@ -136,7 +141,7 @@ class ExtensionsPane(Vertical):
     def is_hidden(self) -> bool:
         return self.has_class("-hidden")
 
-    # --- events ----------------------------------------------------
+    # --- events ---
 
     def on_data_table_row_selected(self, event: DataTable.RowSelected) -> None:
         if event.data_table is not self._table():
@@ -145,7 +150,7 @@ class ExtensionsPane(Vertical):
         if key.startswith("ext:"):
             self.post_message(ExtensionToggleRequested(key[4:]))
 
-    # --- private ---------------------------------------------------
+    # --- private ---
 
     def _table(self) -> DataTable:
         return self.query_one(DataTable)

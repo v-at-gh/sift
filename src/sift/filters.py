@@ -22,8 +22,8 @@ from typing import Iterable
 
 from .core import SourceFile
 
+# --- expression parsing ---
 
-# --- expression parsing ---------------------------------------------------
 
 def parse_filter_expression(expr: str) -> tuple[list[str], list[str]]:
     """Parse ``*.py,*.json,!tests/**`` into (``*.py``,``*.json``), (``tests/**``)."""
@@ -42,7 +42,8 @@ def parse_filter_expression(expr: str) -> tuple[list[str], list[str]]:
     return includes, excludes
 
 
-# --- glob matching --------------------------------------------------------
+# --- glob matching ---
+
 
 def filter_matches(
     source_file: SourceFile,
@@ -117,7 +118,7 @@ def _compile_doublestar(pattern: str) -> re.Pattern[str]:
             while j < n and pattern[j] != "]":
                 j += 1
             if j < n:
-                body = pattern[i + 1:j]
+                body = pattern[i + 1 : j]
                 if body.startswith("!"):
                     body = "^" + body[1:]
                 parts.append("[" + body + "]")
@@ -131,7 +132,8 @@ def _compile_doublestar(pattern: str) -> re.Pattern[str]:
     return re.compile("".join(parts) + r"\Z")
 
 
-# --- view query -----------------------------------------------------------
+# --- view query ---
+
 
 def _extension_sort_key(ext: str) -> tuple[int, str]:
     return (1, "") if not ext else (0, ext)
@@ -176,7 +178,7 @@ class ViewQuery:
         return [f for f in files if self.is_visible(f)]
 
 
-# --- selection model ------------------------------------------------------
+# --- selection model ---
 
 _APPLY_MODES = frozenset({"add", "replace", "remove"})
 
@@ -198,7 +200,9 @@ class SelectionModel:
             self.selected.add(source_file.identity)
 
     def set_files_selected(
-        self, files: Iterable[SourceFile], selected: bool,
+        self,
+        files: Iterable[SourceFile],
+        selected: bool,
     ) -> None:
         for source_file in files:
             if selected:

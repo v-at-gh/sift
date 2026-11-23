@@ -37,6 +37,7 @@ class ExtensionToggleRequested(Message):
         self.extension = extension
         super().__init__()
 
+
 class CurrentFileChanged(Message):
     """The cursor moved to a new file (or off all files, ``None``).
 
@@ -44,6 +45,7 @@ class CurrentFileChanged(Message):
     Views that also allow directory cursors post ``None`` when on a
     non-file row (directory, empty table).
     """
+
     def __init__(self, source_file: SourceFile | None) -> None:
         self.source_file = source_file
         super().__init__()

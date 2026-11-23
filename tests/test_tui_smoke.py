@@ -154,3 +154,31 @@ async def test_w_toggles_preview_wrap_when_focused(
         await pilot.press("w")
         await pilot.pause()
         assert preview.soft_wrap is False
+
+
+async def test_dump_ignores_disabled_checkbox(
+    sample_tree: Path,
+    isolated_home: Path,
+    tmp_path: Path,
+) -> None:
+    """Regression: disabled-but-checked must not be passed to write_dump."""
+    from sift.tui.widgets import ActionsPane
+    from textual.widgets import Checkbox
+
+    app = SiftApp([sample_tree])
+    async with app.run_test(size=(120, 40)) as pilot:
+        for _ in range(20):
+            await pilot.pause(0.05)
+
+        pane = app.query_one(ActionsPane)
+        # Check "compact JSON" with no JSON files selected → disabled
+        cb = pane.query_one("#compact-json", Checkbox)
+        # force it checked and disabled (simulating a selection swap)
+        cb.value = True
+        cb.disabled = True
+
+        # Select a .py file and build dump
+        app.engine.apply_selection("replace", "*.py")
+        # Dump options should have compact_json_files=False
+        opts = app._build_effective_dump_options()
+        assert opts.compact_json_files is False

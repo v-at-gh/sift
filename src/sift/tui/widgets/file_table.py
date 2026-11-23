@@ -49,7 +49,7 @@ class FileTableView(DataTable):
         self._hidden_count: int = 0
         self._pending_cursor: tuple[int, int] | None = None
 
-    # --- public API --------------------------------------------------
+    # --- public API ---
 
     @property
     def hidden_count(self) -> int:
@@ -178,7 +178,7 @@ class FileTableView(DataTable):
             }  # large/recent first
         self.post_message(self.SortChanged(self._sort_column, self._sort_reverse))
 
-    # --- events -----------------------------------------------------
+    # --- events ---
 
     def on_data_table_row_selected(self, event: DataTable.RowSelected) -> None:
         if event.data_table is not self:
@@ -198,7 +198,7 @@ class FileTableView(DataTable):
             return
         self.post_message(CurrentFileChanged(self.current_file()))
 
-    # --- private ----------------------------------------------------
+    # --- private ---
 
     def _current_key(self) -> str | None:
         if self.row_count == 0:

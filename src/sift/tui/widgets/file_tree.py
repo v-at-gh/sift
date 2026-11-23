@@ -88,7 +88,7 @@ class FileTreeView(DataTable):
         self._sort_column: str = "name"  # "name" | "length" | "mtime"
         self._sort_reverse: bool = False
 
-    # --- public API --------------------------------------------------
+    # --- public API ---
 
     def rebuild(
         self,
@@ -340,7 +340,7 @@ class FileTreeView(DataTable):
             self._expanded.add(item)
             self.rebuild(self._engine)
 
-    # --- events ----------------------------------------------------
+    # --- events ---
 
     def on_data_table_row_selected(self, event: DataTable.RowSelected) -> None:
         """Enter (or double-click): expand/collapse directory, toggle file."""
@@ -376,7 +376,7 @@ class FileTreeView(DataTable):
         if self._engine is not None:
             self.rebuild(self._engine)
 
-    # --- private ---------------------------------------------------
+    # --- private ---
 
     def _current_key(self) -> str | None:
         if self.row_count == 0:

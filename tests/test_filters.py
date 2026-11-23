@@ -18,7 +18,8 @@ def _sf(rel: str) -> SourceFile:
     return SourceFile(path=root / rel, root=root, relative_path=rel)
 
 
-# --- parse_filter_expression ---------------------------------------------
+# --- parse_filter_expression ---
+
 
 def test_parse_empty() -> None:
     assert parse_filter_expression("") == ([], [])
@@ -31,7 +32,8 @@ def test_parse_includes() -> None:
 
 def test_parse_mixed() -> None:
     assert parse_filter_expression("*.py,*.json,!tests/**") == (
-        ["*.py", "*.json"], ["tests/**"],
+        ["*.py", "*.json"],
+        ["tests/**"],
     )
 
 
@@ -43,7 +45,8 @@ def test_parse_ignores_empty_after_bang() -> None:
     assert parse_filter_expression("!,!*.py") == ([], ["*.py"])
 
 
-# --- filter_matches -------------------------------------------------------
+# --- filter_matches ---
+
 
 def test_no_patterns_matches_everything() -> None:
     assert filter_matches(_sf("src/a.py"), [], [])
@@ -55,7 +58,7 @@ def test_include_basename() -> None:
 
 
 def test_include_relative_path() -> None:
-    assert filter_matches(_sf("src/a.py"), ["src/**/*.py"], [])       # **/ = zero segs
+    assert filter_matches(_sf("src/a.py"), ["src/**/*.py"], [])  # **/ = zero segs
     assert filter_matches(_sf("src/a/b.py"), ["src/**/*.py"], [])
     assert not filter_matches(_sf("tests/a.py"), ["src/**/*.py"], [])
 
@@ -91,7 +94,8 @@ def test_character_class() -> None:
     assert filter_matches(_sf("d.py"), ["[!abc].py"], [])
 
 
-# --- ViewQuery ------------------------------------------------------------
+# --- ViewQuery ---
+
 
 def test_view_all_extensions_visible_by_default() -> None:
     files = [_sf("a.py"), _sf("b.kt"), _sf("c.txt")]
@@ -121,7 +125,8 @@ def test_view_combines_extension_and_pattern() -> None:
     assert [f.relative_path for f in view.visible(files)] == ["src/a.py"]
 
 
-# --- SelectionModel -------------------------------------------------------
+# --- SelectionModel ---
+
 
 def test_selection_starts_empty() -> None:
     assert SelectionModel([_sf("a.py")]).selected_files() == []
@@ -192,7 +197,8 @@ def test_selection_state() -> None:
     assert model.selection_state([]) == "none"
 
 
-# --- spec scenario: view and selection are independent -------------------
+# --- spec scenario: view and selection are independent ---
+
 
 def test_hiding_does_not_deselect() -> None:
     """Spec: 'Hiding a file from view must not deselect it.'"""

@@ -30,6 +30,7 @@ CREATE TABLE IF NOT EXISTS files (
 CREATE INDEX IF NOT EXISTS files_by_mtime ON files(mtime_ns);
 """
 
+
 def default_cache_path() -> Path:
     """Compute the cache path fresh from the current environment.
 
@@ -61,7 +62,9 @@ class Cache:
     """
 
     def __init__(self, path: Path | None = None) -> None:
-        self.path = (Path(path) if path is not None else default_cache_path()).expanduser()
+        self.path = (
+            Path(path) if path is not None else default_cache_path()
+        ).expanduser()
         self.path.parent.mkdir(parents=True, exist_ok=True)
         self._conn = sqlite3.connect(str(self.path), timeout=5.0)
         self._conn.row_factory = sqlite3.Row
@@ -88,7 +91,7 @@ class Cache:
                 f"delete {self.path} to rebuild"
             )
 
-    # -- scan lifecycle ---------------------------------------------------
+    # --- scan lifecycle ---
 
     def begin_scan(self) -> None:
         """Mark the start of a scan; ``prune()`` removes entries not touched."""
@@ -132,7 +135,7 @@ class Cache:
         self._conn.commit()
         return cur.rowcount
 
-    # -- lookups ----------------------------------------------------------
+    # --- lookups ---
 
     def lookup(self, path: str, size: int, mtime_ns: int) -> CachedEntry | None:
         row = self._conn.execute(

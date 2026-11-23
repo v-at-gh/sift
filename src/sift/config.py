@@ -6,7 +6,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-# --- schema ---------------------------------------------------------------
+# --- schema ---
 
 
 @dataclass
@@ -77,7 +77,7 @@ class SiftConfig:
     keys: KeysConfig = field(default_factory=KeysConfig)
 
 
-# --- preset resolution ----------------------------------------------------
+# --- preset resolution ---
 
 
 def resolve_scan(scan: ScanConfig) -> tuple[list[str], list[str], list[str]]:
@@ -102,7 +102,7 @@ def resolve_scan(scan: ScanConfig) -> tuple[list[str], list[str], list[str]]:
     )
 
 
-# --- loading / cascade ----------------------------------------------------
+# --- loading / cascade ---
 
 
 def _user_config_path() -> Path:
