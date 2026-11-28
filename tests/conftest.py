@@ -61,3 +61,15 @@ def _isolated_sift_logger():
         except Exception:
             pass
         logger.removeHandler(handler)
+
+
+def pytest_collection_modifyitems(items: list[pytest.Item]) -> None:
+    """Automatically apply unit, integration, or tui markers based on directory."""
+    for item in items:
+        path = str(item.fspath)
+        if "tests/unit" in path:
+            item.add_marker(pytest.mark.unit)
+        elif "tests/integration" in path:
+            item.add_marker(pytest.mark.integration)
+        elif "tests/tui" in path:
+            item.add_marker(pytest.mark.tui)
