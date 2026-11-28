@@ -47,6 +47,7 @@ class FileTableView(DataTable):
         self._sort_reverse: bool = False
         self._human_sizes: bool = False
         self._hidden_count: int = 0
+        self._engine: SiftEngine | None = None
         self._pending_cursor: tuple[int, int] | None = None
 
     # --- public API ---
@@ -66,6 +67,7 @@ class FileTableView(DataTable):
 
     def rebuild(self, engine: SiftEngine) -> None:
         """Rebuild rows from engine state; preserve cursor by identity."""
+        self._engine = engine
         prev_key = self._current_key()
         prev_row = self.cursor_row if self.row_count else 0
         prev_scroll = self.scroll_y
@@ -113,7 +115,7 @@ class FileTableView(DataTable):
             selected = engine.selection.is_selected(f)
             row = styled_selection_row(
                 file_marker(selected),
-                f.relative_path,
+                engine.get_display_path(f),
                 "bold" if selected else "dim",
             )
             self.add_row(
@@ -145,9 +147,14 @@ class FileTableView(DataTable):
     def refresh_markers(self, selection: SelectionModel) -> None:
         for row_key, f in self._row_to_file.items():
             selected = selection.is_selected(f)
+            path_str = (
+                self._engine.get_display_path(f)
+                if self._engine is not None
+                else f.relative_path
+            )
             row = styled_selection_row(
                 file_marker(selected),
-                f.relative_path,
+                path_str,
                 "bold" if selected else "dim",
             )
             self.update_cell(row_key, "name", row)

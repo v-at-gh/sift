@@ -12,7 +12,7 @@ filter state, and a Textual interface.
 ```mermaid
 flowchart LR
     CLI[cli.py] --> Engine[engine.py]
-    Engine --> Core[core.py]
+    Engine --> Core[core/ subpackage]
     Engine --> Cache[cache.py]
     Engine --> Filters[filters.py]
     Engine --> Restore[restore.py]
@@ -28,7 +28,7 @@ flowchart LR
 
 `cli.py` imports configuration, core helpers, and `SiftEngine` (`cli.py:9-21`).
 `SiftEngine` imports core, cache, filters, and restore (`engine.py:10-21`).
-`core.py` imports cache and marker construction (`core.py:19-21`).
+`core/` subpackage re-exports public core helpers (`core/__init__.py`).
 `restore_cli.py` calls `restore_dump` and reads dump entries through markers
 (`restore_cli.py:9-10`).
 
@@ -66,9 +66,7 @@ no Textual names. The `tui/` package is the only source subpackage that imports
 Textual; for example, `tui/app.py:8-23` and `tui/widgets/file_table.py:5-6`
 import the framework.
 
-`core.py` does not import `SiftEngine`, `ViewQuery`, or `SiftConfig`; its import
-block at `core.py:5-21` contains standard-library modules plus `Cache` and
-marker construction. The engine owns scan lifecycle and filter/selection
+`core/` does not import `SiftEngine`, `ViewQuery`, or `SiftConfig`. The engine owns scan lifecycle and filter/selection
 models, while the TUI app coordinates presentation widgets and engine calls
 (`engine.py:42-65`, `tui/app.py:65-89`).
 
@@ -87,36 +85,14 @@ The package initializer exposes the package version as `0.0.1` through
 `__version__` (`__init__.py:1-3`). Project entry points are separately
 declared in `pyproject.toml:13-17`.
 
-### `core.py`
+### `core/` package
 
-`SourceFile` carries the physical path, scan root, root-relative path, size,
-`mtime_ns`, and `ctime_ns` (`core.py:122-141`). `collect_files` walks roots
-with `os.scandir`, obtains metadata with `follow_symlinks=False`, filters
-directories and files, records metadata through an optional cache, and stores
-the stat times in each `SourceFile` (`core.py:213-220`, `core.py:239-295`).
-It excludes non-regular files and does not follow symlinks (`core.py:249-260`).
+The `core/` package split isolates filesystem operations, code content transformations, and dump creation into dedicated modules:
 
-`prepare_content` runs documentation removal, comment removal, JSON
-compaction, and safe leading-whitespace stripping in that order
-(`core.py:825-843`). `strip_is_unsafe` prevents leading-whitespace stripping
-for Python, YAML, Make, Markdown, and reStructuredText suffixes and Makefile
-names (`core.py:76-104`). For those paths only the whitespace-strip branch is
-skipped; other requested transforms can still change the content
-(`core.py:835-843`).
-
-`is_binary` considers a file binary when its first 8192 bytes contain a NUL
-byte (`core.py:107-119`). The preview calls this check before checking file
-size, so a detected binary file receives the binary message even when it is
-also over the preview size limit (`tui/widgets/preview.py:39-51`). The test
-file `tests/test_binary.py` covers text, empty, PNG, missing, and probe-window
-cases. `tests/test_strip.py` covers unsafe formats and a safe JavaScript case.
-
-`write_dump_stream` obtains transformed content and delegates entry boundary
-construction to `make_markers` (`core.py:857-875`, `core.py:919-928`). A
-read error skips a file; a transform `ValueError` records a transform error
-and writes the original content (`core.py:887-898`, `core.py:916-933`).
-`write_dump_atomic` writes a temporary sibling file and replaces the target
-after a completed stream write (`core.py:939-987`).
+- **`core/files.py`**: `SourceFile` carries the physical path, scan root, root-relative path, size, `mtime_ns`, and `ctime_ns`. `collect_files` walks roots with `os.scandir`, obtains metadata with `follow_symlinks=False`, filters directories and files, records metadata through an optional cache, and stores the stat times in each `SourceFile`. It excludes non-regular files and does not follow symlinks. `is_binary` considers a file binary when its first 8192 bytes contain a NUL byte.
+- **`core/transforms.py`**: `prepare_content` runs documentation removal, comment removal, JSON compaction, and safe leading-whitespace stripping in that order. `strip_is_unsafe` prevents leading-whitespace stripping for Python, YAML, Make, Markdown, and reStructuredText suffixes and Makefile names. For those paths only the whitespace-strip branch is skipped; other requested transforms can still change the content.
+- **`core/dump.py`**: `write_dump_stream` obtains transformed content and delegates entry boundary construction to `make_markers`. A read error skips a file; a transform `ValueError` records a transform error and writes the original content. `write_dump_atomic` writes a temporary sibling file and replaces the target after a completed stream write.
+- **`core/__init__.py`**: Re-exports all public entities from `files`, `transforms`, and `dump`.
 
 ### `cache.py`
 

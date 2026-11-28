@@ -14,6 +14,8 @@ from .core import (
     DumpError,
     DumpResult,
     collect_files,
+    compute_root_prefixes,
+    display_path,
     write_dump_atomic,
     write_dump_stream,
 )
@@ -63,6 +65,7 @@ class SiftEngine:
         use_cache: bool = True,
     ) -> None:
         self.roots = list(roots)
+        self.root_prefixes = compute_root_prefixes(self.roots)
         self.cache_path = cache_path
         self.use_cache = use_cache
         self.files: list[SourceFile] = []
@@ -281,6 +284,11 @@ class SiftEngine:
             raise RuntimeError(f"scan() must be called before {operation}")
         return self
 
+    def get_display_path(
+        self, source_file: SourceFile, absolute_paths: bool = False
+    ) -> str:
+        return display_path(source_file, absolute_paths, self.root_prefixes)
+
     def write_dump(
         self,
         files: Iterable[SourceFile],
@@ -298,6 +306,7 @@ class SiftEngine:
             compact_json_files=options.compact_json_files,
             strip_leading_whitespace=options.strip_leading_whitespace,
             on_error=on_error,
+            root_prefixes=self.root_prefixes,
         )
         if stream is not None:
             return write_dump_stream(files, stream, **kwargs)

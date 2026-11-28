@@ -208,3 +208,23 @@ async def test_sort_by_length_actually_sorts(engine: SiftEngine) -> None:
             for i in range(table.row_count)
         ]
         assert sizes == sorted(sizes, reverse=True)
+
+
+async def test_table_shows_prefixed_paths_for_multi_root(tmp_path: Path) -> None:
+    alpha = tmp_path / "alpha"
+    beta = tmp_path / "beta"
+    alpha.mkdir()
+    beta.mkdir()
+    (alpha / "README.md").write_text("a", encoding="utf-8")
+    (beta / "README.md").write_text("b", encoding="utf-8")
+
+    multi_engine = SiftEngine([alpha, beta], use_cache=False)
+    multi_engine.scan(ScanOptions(include_patterns=["*"]))
+
+    app = _Host(multi_engine)
+    async with app.run_test() as pilot:
+        await pilot.pause()
+        table = app.query_one(FileTableView)
+        cell_texts = [table.get_cell_at((i, 0)).plain for i in range(table.row_count)]
+        assert any("alpha/README.md" in t for t in cell_texts)
+        assert any("beta/README.md" in t for t in cell_texts)

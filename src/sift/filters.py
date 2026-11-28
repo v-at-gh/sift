@@ -26,7 +26,7 @@ from .core import SourceFile
 
 
 def parse_filter_expression(expr: str) -> tuple[list[str], list[str]]:
-    """Parse ``*.py,*.json,!tests/**`` into (``*.py``,``*.json``), (``tests/**``)."""
+    """Parse ``*.py,*.json,!tests/`` into (``*.py``,``*.json``), (``tests/**``)."""
     includes: list[str] = []
     excludes: list[str] = []
     for raw in expr.split(","):
@@ -34,12 +34,26 @@ def parse_filter_expression(expr: str) -> tuple[list[str], list[str]]:
         if not token:
             continue
         if token.startswith("!"):
-            target = token[1:].strip()
-            if target:
-                excludes.append(target)
+            target = excludes
+            token = token[1:].strip()
+            if not token:
+                continue
         else:
-            includes.append(token)
+            target = includes
+        target.append(_normalize_pattern(token))
     return includes, excludes
+
+
+def _normalize_pattern(pattern: str) -> str:
+    """Trailing slash means 'this directory and everything under it'.
+
+    Mirrors gitignore(5): `tests/` matches the contents of a directory
+    named `tests`, equivalent to `tests/**`. `tests` alone continues to
+    match only basenames exactly equal to "tests".
+    """
+    if pattern.endswith("/") and len(pattern) > 1:
+        return pattern + "**"
+    return pattern
 
 
 # --- glob matching ---

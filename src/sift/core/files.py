@@ -188,8 +188,40 @@ def is_binary(path: Path, probe_size: int = 8192) -> bool:
     return b"\x00" in chunk
 
 
-def display_path(source_file: SourceFile, absolute_paths: bool = False) -> str:
-    return str(source_file.path) if absolute_paths else source_file.relative_path
+def compute_root_prefixes(roots: list[Path]) -> dict[Path, str]:
+    if len(roots) <= 1:
+        return {roots[0]: ""} if roots else {}
+
+    names = [r.name for r in roots]
+    # Fast path: unique names, no empty strings
+    if len(names) == len(set(names)) and all(names):
+        return {r: r.name for r in roots}
+
+    # Fallback: common ancestor
+    try:
+        common = Path(os.path.commonpath([str(r) for r in roots]))
+        if common in roots:
+            common = common.parent
+        return {
+            r: r.relative_to(common).as_posix() if r != common else r.name or "root"
+            for r in roots
+        }
+    except ValueError:
+        # Fallback for different drives (Windows)
+        return {r: r.name or "root" for r in roots}
+
+
+def display_path(
+    source_file: SourceFile,
+    absolute_paths: bool = False,
+    root_prefixes: dict[Path, str] | None = None,
+) -> str:
+    if absolute_paths:
+        return str(source_file.path)
+    prefix = (root_prefixes or {}).get(source_file.root, "")
+    if prefix:
+        return f"{prefix}/{source_file.relative_path}"
+    return source_file.relative_path
 
 
 def _is_output_file(source_file: SourceFile, output_path: Path) -> bool:

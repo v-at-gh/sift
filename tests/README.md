@@ -57,10 +57,10 @@ does not claim statement or branch coverage.
 | Module or behavior | Test file | Covered behavior |
 | --- | --- | --- |
 | `cache.py` | `test_cache.py` | Schema version, stat lookup, checksum reuse/invalidation, pruning, and digest values. |
-| `core.py` file collection | `test_collect.py` | Include/exclude matching, directory excludes, metadata, output exclusion, and symlinks. |
-| `core.py` transforms | `test_strip.py` | Unsafe whitespace-strip formats and unchanged/stripped content cases. |
-| `core.py` binary detection | `test_binary.py` | Empty/text/binary files, probe window, and missing-file result. |
-| `cli.py`, `core.py`, restore dispatch | `test_cli.py` | Dump modes, invalid arguments, dry run, and CLI restore. |
+| `core/files.py` file collection | `test_collect.py` | Include/exclude matching, directory excludes, metadata, output exclusion, and symlinks. |
+| `core/transforms.py` transforms | `test_strip.py` | Unsafe whitespace-strip formats and unchanged/stripped content cases. |
+| `core/files.py` binary detection | `test_binary.py` | Empty/text/binary files, probe window, and missing-file result. |
+| `cli.py`, `core/` package, restore dispatch | `test_cli.py` | Dump modes, invalid arguments, dry run, and CLI restore. |
 | `config.py` | `test_config.py` | Presets, config merge, environment overrides, and CLI override behavior. |
 | `engine.py` | `test_engine.py` | View/selection initialization, count invalidation, and directory mtimes. |
 | `filters.py` | `test_filters.py` | Expression parsing, glob matching, visibility, and selection operations. |

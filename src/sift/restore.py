@@ -33,6 +33,12 @@ def restore_dump(
             raise ValueError(f"path escapes target root: {relative_path}")
         pending.append((destination, content))
 
+    seen: set[Path] = set()
+    for destination, _ in pending:
+        if destination in seen:
+            raise ValueError(f"dump contains duplicate target path: {destination}")
+        seen.add(destination)
+
     if not overwrite:
         conflicts = [
             str(destination) for destination, _ in pending if destination.exists()

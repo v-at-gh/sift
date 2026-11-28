@@ -41,6 +41,7 @@ def write_dump_stream(
     strip_leading_whitespace: bool = False,
     output_path: Path | None = None,
     on_error: Callable[[DumpError], None] | None = None,
+    root_prefixes: dict[Path, str] | None = None,
 ) -> DumpResult:
     """Write selected files to a stream; collect non-fatal per-file errors.
 
@@ -50,6 +51,7 @@ def write_dump_stream(
     """
     written = 0
     errors: list[DumpError] = []
+    seen_paths: set[str] = set()
 
     def report(err: DumpError) -> None:
         errors.append(err)
@@ -91,7 +93,14 @@ def write_dump_stream(
             )
             content = original
 
-        display = display_path(source_file, absolute_paths)
+        display = display_path(source_file, absolute_paths, root_prefixes)
+        if display in seen_paths:
+            raise ValueError(
+                f"Duplicate dump path detected: {display!r}. "
+                "Ensure roots have unique names or use --absolute-paths."
+            )
+        seen_paths.add(display)
+
         opener, closer = make_markers(display, content)
         stream.write(
             file_format.format(
@@ -118,6 +127,7 @@ def write_dump_atomic(
     compact_json_files: bool = False,
     strip_leading_whitespace: bool = False,
     on_error: Callable[[DumpError], None] | None = None,
+    root_prefixes: dict[Path, str] | None = None,
 ) -> DumpResult:
     output_path = output_path.expanduser().absolute()
     if output_path.exists() and output_path.is_dir():
@@ -146,6 +156,7 @@ def write_dump_atomic(
                 strip_leading_whitespace=strip_leading_whitespace,
                 output_path=output_path,
                 on_error=on_error,
+                root_prefixes=root_prefixes,
             )
         os.replace(temporary_path, output_path)
         return result

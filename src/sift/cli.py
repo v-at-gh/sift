@@ -152,7 +152,7 @@ def _run_dump(args: argparse.Namespace, parser: argparse.ArgumentParser) -> int:
     files = engine.scan(ScanOptions(include, exclude, exclude_dirs))
 
     if args.dry_run:
-        return _print_dry_run(files, output_path, config.dump.absolute_paths)
+        return _print_dry_run(engine, files, output_path, config.dump.absolute_paths)
 
     if config.dump.remove_comments:
         validate_comment_support(files)
@@ -222,9 +222,9 @@ def _resolve_output_path(
     return path
 
 
-def _print_dry_run(files, output_path: Path | None, absolute: bool) -> int:
+def _print_dry_run(engine: SiftEngine, files, output_path: Path | None, absolute: bool) -> int:
     for source_file in files:
-        print(source_file.path if absolute else source_file.relative_path)
+        print(engine.get_display_path(source_file, absolute))
     suffix = f" into {output_path}" if output_path else ""
     print(
         f"Dry run: would concatenate {len(files)} file(s){suffix}",

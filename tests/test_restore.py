@@ -70,3 +70,15 @@ def test_empty_dump(tmp_path: Path) -> None:
 def test_missing_dump_raises(tmp_path: Path) -> None:
     with pytest.raises(ValueError, match="not a file"):
         restore_dump(tmp_path / "nope.txt", tmp_path / "t")
+
+
+def test_restore_rejects_duplicate_destinations(tmp_path: Path) -> None:
+    dump = tmp_path / "dup.txt"
+    dump.write_text(
+        "<<<SIFT:README.md>>>\nfirst\n<<<END-SIFT>>>\n"
+        "<<<SIFT:README.md>>>\nsecond\n<<<END-SIFT>>>\n",
+        encoding="utf-8",
+    )
+    target = tmp_path / "out"
+    with pytest.raises(ValueError, match="duplicate target path"):
+        restore_dump(dump, target)

@@ -5,6 +5,7 @@ from .files import (
     DEFAULT_TUI_EXCLUDE_DIRS,
     SourceFile,
     collect_files,
+    compute_root_prefixes,
     display_path,
     expand_format_escapes,
     glob_matches,
