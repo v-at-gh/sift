@@ -1,8 +1,20 @@
 from __future__ import annotations
 
+import pickle
 from pathlib import Path
 
-from sift.engine import ScanOptions, SiftEngine
+from sift.engine import DumpOptions, ScanOptions, SiftEngine, TransformSupport
+
+
+def test_engine_option_and_result_types_keep_public_pickle_paths() -> None:
+    values = (
+        ScanOptions(["*.py"]),
+        DumpOptions(remove_docs=True),
+        TransformSupport(1, 2),
+    )
+
+    assert pickle.loads(pickle.dumps(values)) == values
+    assert {type(value).__module__ for value in values} == {"sift.engine"}
 
 
 def test_engine_integrates_view_and_selection(

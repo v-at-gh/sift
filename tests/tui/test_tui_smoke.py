@@ -1,6 +1,6 @@
 import pytest
 from pathlib import Path
-from textual.widgets import TabbedContent
+from textual.widgets import Input, Label, TabbedContent
 from sift.tui import SiftApp
 from sift.tui.widgets import PreviewPane
 
@@ -126,6 +126,25 @@ async def test_tui_cli_include_filters_scan(
         assert app.engine is not None
         assert all(f.extension == ".txt" for f in app.engine.files)
         assert len(app.engine.files) >= 1
+
+
+async def test_filter_events_update_matches_and_selection(
+    sample_tree: Path,
+    isolated_home: Path,
+) -> None:
+    app = SiftApp([sample_tree])
+    async with app.run_test(size=(120, 40)) as pilot:
+        for _ in range(20):
+            await pilot.pause(0.05)
+
+        selection_filter = app.query_one("#selection-filter", Input)
+        selection_filter.value = "*.py"
+        await pilot.pause(0.2)
+        assert str(app.query_one("#match-count", Label).render()) == "Matches: 4"
+
+        selection_filter.focus()
+        await pilot.press("enter")
+        assert len(app.engine.selected_files()) == 4
 
 
 async def test_w_toggles_preview_wrap_when_focused(

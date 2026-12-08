@@ -45,9 +45,10 @@ def write_dump_stream(
 ) -> DumpResult:
     """Write selected files to a stream; collect non-fatal per-file errors.
 
-    Transform errors (invalid JSON when --compact-json, unparsable Python
-    when --remove-comments) are recorded as ``kind="transform"`` and the
-    file is written **unmodified**. Read errors skip the file.
+    Transform errors (invalid JSON, Python syntax errors during Python
+    transformations, or Kotlin syntax errors during Kotlin comment removal)
+    are recorded as ``kind="transform"`` and the file is written unmodified.
+    Read errors skip the file.
     """
     written = 0
     errors: list[DumpError] = []

@@ -1,0 +1,49 @@
+"""Selection operations and selection-dependent cache invalidation."""
+
+from __future__ import annotations
+
+from collections.abc import Iterable
+
+from .core import SourceFile
+
+
+class SelectionMixin:
+    def _invalidate_selection_counts(self) -> None:
+        self._dir_counts = None
+
+    def toggle_file(self, source_file: SourceFile) -> None:
+        self._require_scan("toggle_file").selection.toggle_file(source_file)
+        self._invalidate_selection_counts()
+
+    def set_files_selected(
+        self,
+        files: Iterable[SourceFile],
+        selected: bool,
+    ) -> None:
+        self._require_scan("set_files_selected").selection.set_files_selected(
+            list(files),
+            selected,
+        )
+        self._invalidate_selection_counts()
+
+    def apply_selection(self, mode: str, expr: str) -> int:
+        n = self._require_scan("apply_selection").selection.apply_pattern(mode, expr)
+        self._invalidate_selection_counts()
+        return n
+
+    def count_selection_matches(self, expr: str) -> int:
+        if self.selection is None:
+            return 0
+        return self.selection.count_matches(expr)
+
+    def set_file_selected(self, source_file: SourceFile, selected: bool) -> None:
+        self._require_scan("set_file_selected").selection.set_files_selected(
+            [source_file],
+            selected,
+        )
+        self._invalidate_selection_counts()
+
+    def selected_files(self) -> list[SourceFile]:
+        if self.selection is None:
+            return []
+        return self.selection.selected_files()

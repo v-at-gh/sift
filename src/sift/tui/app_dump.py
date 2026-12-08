@@ -1,0 +1,134 @@
+"""Dump validation, overwrite confirmation, and background writing for SiftApp."""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+from textual import work
+from textual.widgets import Checkbox
+
+from ..core import SourceFile, validate_comment_support, validate_doc_support
+from ..engine import DumpOptions
+from .screens import OverwriteConfirmationScreen
+from .screens.dialogs import DumpModalScreen
+from .widgets import LogPane
+
+
+class DumpMixin:
+    def _build_dump(self) -> None:
+        if self.engine is None:
+            self.notify("Scan not complete.", severity="warning")
+            return
+        selected = list(self.engine.selected_files())
+        if not selected:
+            self.notify("No files selected.", severity="warning")
+            return
+
+        self.push_screen(
+            DumpModalScreen(self._default_output),
+            lambda output: self._on_dump_path(output, selected),
+        )
+
+    def _effective(self, checkbox_id: str) -> bool:
+        """Return True only when the checkbox is checked and enabled."""
+        cb = self.query_one(checkbox_id, Checkbox)
+        return cb.value and not cb.disabled
+
+    def _build_effective_dump_options(self) -> DumpOptions:
+        """Build dump options while ignoring disabled checkboxes."""
+        return DumpOptions(
+            absolute_paths=self._config.dump.absolute_paths,
+            file_format=self._config.dump.file_format,
+            remove_comments=self._effective("#remove-comments"),
+            remove_docs=self._effective("#remove-docs"),
+            compact_json_files=self._effective("#compact-json"),
+            strip_leading_whitespace=self._effective("#strip-whitespace"),
+        )
+
+    def _on_dump_path(self, output: Path | None, selected: list[SourceFile]) -> None:
+        if output is None:
+            return
+
+        if output.exists() and output.is_dir():
+            self.notify(f"Output is a directory: {output}", severity="error")
+            return
+
+        try:
+            dest = output.resolve()
+            selected = [f for f in selected if f.path.resolve() != dest]
+        except OSError:
+            pass
+
+        if not selected:
+            self.notify("No files to write (output file excluded).", severity="warning")
+            return
+
+        opts = self._build_effective_dump_options()
+
+        try:
+            if opts.remove_comments:
+                validate_comment_support(selected)
+            if opts.remove_docs:
+                validate_doc_support(selected)
+        except (OSError, ValueError) as exc:
+            self.notify(str(exc), title="Could not create dump", severity="error")
+            return
+
+        if output.exists() or output.is_symlink():
+            self.push_screen(
+                OverwriteConfirmationScreen(output),
+                lambda ok: self._on_overwrite_confirmation(ok, selected, output, opts),
+            )
+            return
+
+        self._write_dump(selected, output, opts)
+
+    def _on_overwrite_confirmation(self, ok, selected, output, opts) -> None:
+        if ok:
+            self._write_dump(selected, output, opts)
+        else:
+            self.notify("Cancelled.", timeout=3)
+
+    def _write_dump(self, selected, output, opts) -> None:
+        self.notify(f"Writing {len(selected)} file(s)…", timeout=2)
+        self.query_one(LogPane).log_message(
+            f"dump requested: {len(selected)} file(s) → {output}", level="info"
+        )
+        self._write_dump_worker(selected, output, opts)
+
+    @work(thread=True, exclusive=True, name="write-dump")
+    def _write_dump_worker(self, selected, output, opts) -> None:
+        try:
+            result = self.engine.write_dump(selected, output, opts)
+        except (OSError, UnicodeError, ValueError) as exc:
+            self.call_from_thread(self._on_dump_error, str(exc))
+            return
+        self.call_from_thread(self._on_dump_complete, result, output)
+
+    def _on_dump_error(self, message: str) -> None:
+        self.query_one(LogPane).log_message(f"dump failed: {message}", level="error")
+        self.notify(
+            message, title="Could not create dump", severity="error", timeout=10
+        )
+
+    def _on_dump_complete(self, result, output: Path) -> None:
+        n = result.written
+        issues = len(result.errors)
+        for err in result.errors:
+            level = "error" if err.kind == "read" else "warn"
+            self.query_one(LogPane).log_message(
+                f"{err.path}: {err.message}", level=level
+            )
+        if issues:
+            self.notify(
+                f"Wrote {n} file(s); {issues} issue(s) — see Log tab",
+                title="Dump complete (with warnings)",
+                timeout=8,
+            )
+        else:
+            self.notify(
+                f"Wrote {n} file(s) to {output}", title="Dump complete", timeout=8
+            )
+        self.query_one(LogPane).log_message(
+            f"dump written: {n} file(s) → {output}", level="info"
+        )

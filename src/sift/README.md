@@ -27,7 +27,9 @@ flowchart LR
 ```
 
 `cli.py` imports configuration, core helpers, and `SiftEngine` (`cli.py:9-21`).
-`SiftEngine` imports core, cache, filters, and restore (`engine.py:10-21`).
+`SiftEngine` composes scan, view-query, selection, and output operations from
+`engine_scan.py`, `engine_views.py`, `engine_selection.py`, and
+`engine_output.py`; its public types remain re-exported from `engine.py`.
 `core/` subpackage re-exports public core helpers (`core/__init__.py`).
 `restore_cli.py` calls `restore_dump` and reads dump entries through markers
 (`restore_cli.py:9-10`).
@@ -61,14 +63,13 @@ rebuilds the extension, tree, and table views when it receives scan completion
 
 ### Boundaries
 
-`engine.py` is presentation-agnostic. Its imports at `engine.py:5-21` contain
-no Textual names. The `tui/` package is the only source subpackage that imports
-Textual; for example, `tui/app.py:8-23` and `tui/widgets/file_table.py:5-6`
-import the framework.
+The engine modules are presentation-agnostic and contain no Textual imports.
+The `tui/` package is the only source subpackage that imports Textual; it
+coordinates presentation widgets and engine calls.
 
-`core/` does not import `SiftEngine`, `ViewQuery`, or `SiftConfig`. The engine owns scan lifecycle and filter/selection
-models, while the TUI app coordinates presentation widgets and engine calls
-(`engine.py:42-65`, `tui/app.py:65-89`).
+`core/` does not import `SiftEngine`, `ViewQuery`, or `SiftConfig`. The engine
+owns scan lifecycle and filter/selection models, while the TUI app coordinates
+presentation widgets and engine calls (`engine.py`, `tui/app.py`).
 
 The app acts as the message router. It handles file, directory, extension,
 current-file, table-sort, and log-error-count messages (`tui/app.py:407-440`).
@@ -90,7 +91,7 @@ declared in `pyproject.toml:13-17`.
 The `core/` package split isolates filesystem operations, code content transformations, and dump creation into dedicated modules:
 
 - **`core/files.py`**: `SourceFile` carries the physical path, scan root, root-relative path, size, `mtime_ns`, and `ctime_ns`. `collect_files` walks roots with `os.scandir`, obtains metadata with `follow_symlinks=False`, filters directories and files, records metadata through an optional cache, and stores the stat times in each `SourceFile`. It excludes non-regular files and does not follow symlinks. `is_binary` considers a file binary when its first 8192 bytes contain a NUL byte.
-- **`core/transforms.py`**: `prepare_content` runs documentation removal, comment removal, JSON compaction, and safe leading-whitespace stripping in that order. `strip_is_unsafe` prevents leading-whitespace stripping for Python, YAML, Make, Markdown, and reStructuredText suffixes and Makefile names. For those paths only the whitespace-strip branch is skipped; other requested transforms can still change the content.
+- **`core/transforms/`**: Transformation implementations are grouped by format/language: `python.py`, `kotlin.py`, `c_style.py` (Dart, Java, C/C++, and Go), `rust.py`, `json_transform.py`, and `whitespace.py`. `dispatch.py` selects comment/documentation handlers, while `pipeline.py` applies documentation removal, comment removal, JSON compaction, and safe leading-whitespace stripping in that order. The package initializer preserves the `core.transforms` API. `strip_is_unsafe` prevents leading-whitespace stripping for Python, YAML, Make, Markdown, and reStructuredText suffixes and Makefile names. Parser-backed Python, Kotlin, and JSON transforms report syntax errors with file and source locations; the dump pipeline records these per file and writes that file unmodified.
 - **`core/dump.py`**: `write_dump_stream` obtains transformed content and delegates entry boundary construction to `make_markers`. A read error skips a file; a transform `ValueError` records a transform error and writes the original content. `write_dump_atomic` writes a temporary sibling file and replaces the target after a completed stream write.
 - **`core/__init__.py`**: Re-exports all public entities from `files`, `transforms`, and `dump`.
 
@@ -108,7 +109,7 @@ timeout (`cache.py:63-72`). The class contract says to create one connection
 per thread and describes WAL's reader/writer purpose (`cache.py:55-61`).
 `_ensure_schema` raises `RuntimeError` if the stored schema version differs
 from version 2 (`cache.py:74-89`). `SiftEngine.scan` catches that
-initialization error and continues without a cache (`engine.py:137-158`).
+initialization error and continues without a cache (`engine_scan.py`).
 
 `record_stat` stores both nanosecond timestamps but retains a digest only if
 size and `mtime_ns` match (`cache.py:97-122`). `lookup` also tests size and
@@ -160,27 +161,24 @@ descendants; `**` within a segment behaves as a single-segment wildcard
 
 ### `engine.py`
 
-`SiftEngine` is stateful with respect to scan results, not configuration
-(`engine.py:42-65`). `scan` opens an optional cache, calls `collect_files`,
-prunes unseen metadata, closes the cache, then initializes `ViewQuery` and
-`SelectionModel` (`engine.py:137-161`). View and selection are initialized
-empty with respect to selected identities (`filters.py:184-190`).
+`engine.py` keeps `SiftEngine`, `ScanOptions`, `DumpOptions`, and
+`TransformSupport` as the stable public import surface. The class composes
+operation mixins without changing its public methods or the `view`, `selection`,
+and `files` attributes used by the CLI and TUI.
 
-The engine's view-derived caches include `_visible_cache`,
-`_files_under_cache`, `_dir_sizes`, `_dir_mtimes`, `_dir_ctimes`,
-`_dirs_with_visible`, and `_dir_children` (`engine.py:55-65`). Rebuilding a
-view cache aggregates file sizes and maximum file modification/change times
-by directory (`engine.py:82-116`). A view change clears these maps and
-`_dir_counts`; a selection change clears only `_dir_counts`
-(`engine.py:69-80`, `engine.py:165-171`, `engine.py:222-250`).
-`_dir_counts` is the pair `(visible file count, selected visible file count)`
-per directory (`engine.py:118-135`).
+- `engine_scan.py` manages optional-cache lifecycle, file collection, and
+  initialization of `ViewQuery` and `SelectionModel`.
+- `engine_views.py` owns visibility queries and derived directory caches:
+  visible files, files under paths, directory selection counts, sizes, times,
+  and children. View changes invalidate these maps; selection changes
+  invalidate only directory counts.
+- `engine_selection.py` contains selection mutation/query operations.
+- `engine_output.py` contains dump, restore, display-path, checksum, and
+  transform-applicability operations.
 
+The engine remains stateful with respect to scan results, not configuration.
 Call `scan` before operations requiring initialized view and selection state;
-`_require_scan` raises `RuntimeError` otherwise (`engine.py:259-262`).
-`write_dump` selects the stream or atomic-file writer from its arguments
-(`engine.py:264-286`), and the static `restore` method delegates to
-`restore_dump` (`engine.py:288-290`).
+`_require_scan` raises `RuntimeError` otherwise.
 
 ### `markers.py`
 
@@ -330,9 +328,9 @@ flowchart TD
 ```
 
 `SiftEngine.scan` owns collection, cache lifecycle, and initial model creation
-(`engine.py:137-161`). `collect_files` captures stat metadata and calls
-`Cache.record_stat` when caching is enabled (`core.py:239-295`). The view and
-selection models are initialized after collection (`engine.py:159-161`).
+(`engine_scan.py`). `collect_files` captures stat metadata and calls
+`Cache.record_stat` when caching is enabled. The view and selection models are
+initialized after collection.
 Dump content is transformed before the per-file markers are written
 (`core.py:825-843`, `core.py:919-928`).
 
@@ -351,7 +349,7 @@ views, and `test_tui_preview.py` for binary/size preview states.
 - `tui/messages.py:10-11` labels `FileToggleRequested` and
   `DirectoryToggleRequested` as upcoming extraction, but both are posted by
   widgets and handled by `tui/app.py:410-421`.
-- `engine.py:137-158` catches a schema-mismatch `RuntimeError` during cache
+- `engine_scan.py` catches a schema-mismatch `RuntimeError` during cache
   construction and continues without cache, so the old schema does not abort
   the normal scan path.
 - `tests/conftest.py:32` says the fixture has three root-level `.py` files, but

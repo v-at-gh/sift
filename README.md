@@ -10,7 +10,7 @@ Use Python 3.11 or newer, as required by `pyproject.toml`.
 uv sync
 ```
 
-The `kotlin` extra installs `tree-sitter-kotlin` and enables `--remove-comments` for `.kt` and `.kts` files (`pyproject.toml:9-11`, `src/sift/core.py:47,687-703`). The code imports `tree_sitter` and `tree_sitter_kotlin`; if either import fails, it raises a `ValueError` with the message "Kotlin comment removal requires optional dependencies; run `uv sync --extra kotlin` in the project environment" (`src/sift/core.py:378-390`).
+The `kotlin` extra installs `tree-sitter-kotlin` and enables `--remove-comments` for `.kt` and `.kts` files (`pyproject.toml`, `src/sift/core/transforms/kotlin.py`). Kotlin syntax errors encountered during comment removal are reported as per-file transform errors; if either parser dependency is missing, SIFT reports that the optional extra is required.
 
 ```bash
 uv sync --extra kotlin
@@ -24,7 +24,7 @@ The cache schema is now version 2. If you are upgrading from a development build
 rm ~/.cache/sift/index.sqlite3
 ```
 
-An old schema can produce a `RuntimeError` with a schema version mismatch. `SiftEngine.scan` catches a cache initialization `RuntimeError` and scans without the cache, but deleting the old database avoids carrying a stale cache forward (`cache.py:74-89`, `engine.py:137-158`). The path honors `XDG_CACHE_HOME` when it is set.
+An old schema can produce a `RuntimeError` with a schema version mismatch. `SiftEngine.scan` catches a cache initialization `RuntimeError` and scans without the cache, but deleting the old database avoids carrying a stale cache forward (`cache.py`, `engine_scan.py`). The path honors `XDG_CACHE_HOME` when it is set.
 
 ## Quick start
 

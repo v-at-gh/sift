@@ -65,11 +65,12 @@ This table names the test files that exercise each implementation area.
 | --- | --- | --- |
 | `cache.py` | `unit/test_cache.py` | Schema version, stat lookup, checksum reuse/invalidation, pruning, and digest values. |
 | `core/files.py` file collection | `unit/test_collect.py` | Include/exclude matching, directory excludes, metadata, output exclusion, and symlinks. |
-| `core/transforms.py` transforms | `unit/test_strip.py` | Unsafe whitespace-strip formats and unchanged/stripped content cases. |
+| `core/transforms/` transformations | `unit/test_strip.py`, `unit/test_transforms.py` | Language-specific comment/doc removal, JSON compaction, and whitespace safety. |
 | `core/files.py` binary detection | `integration/test_binary.py` | Empty/text/binary files, probe window, and missing-file result. |
 | `cli.py`, `core/` package, restore dispatch | `integration/test_cli.py` | Dump modes, invalid arguments, dry run, and CLI restore. |
+| `core/transforms/` error handling | `integration/test_transform_errors.py` | Per-file Python, Kotlin, and JSON syntax errors with original content preserved. |
 | `config.py` | `unit/test_config.py` | Presets, config merge, environment overrides, and CLI override behavior. |
-| `engine.py` | `unit/test_engine.py` | View/selection initialization, count invalidation, and directory mtimes. |
+| `engine.py` and `engine_*.py` | `unit/test_engine.py`, integration and TUI engine callers | Stable engine imports, view/selection initialization, count invalidation, directory metadata, dump, and restore behavior. |
 | `filters.py` | `unit/test_filters.py` | Expression parsing, glob matching, visibility, and selection operations. |
 | `markers.py` | `unit/test_markers.py` | Default/nonced boundaries, parse errors, empty dumps, and line endings. |
 | `restore.py` | `integration/test_restore.py` | Round trip, traversal rejection, overwrite refusal, and forced replacement. |
