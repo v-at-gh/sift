@@ -1,5 +1,9 @@
 # SIFT v0.0.1 (Alpha)
 
+| [Русский](README.ru.md) |
+
+***WARNING: This application is currently under active development (Alpha release). Features may change, and bugs may exist. Use with caution!***
+
 SIFT's Interactive File Trawler scans source trees, lets you select files, and writes them into a marked dump with optional content transformations.
 
 ## Installation
@@ -85,53 +89,53 @@ The example lists every field in the configuration dataclasses. Comments show th
 
 ```toml
 [scan]
-roots = ["src"]                    # default: None
-presets = ["base", "python"]       # default: None, resolved to ["base"]
-include = ["*.py", "*.pyi"]        # default: None
-include_add = []                   # default: []
-exclude = []                       # default: None
-exclude_add = []                   # default: []
+roots = ["src"]                  # default: None
+presets = ["base", "python"]     # default: None, resolved to ["base"]
+include = ["*.py", "*.pyi"]      # default: None
+include_add = []                 # default: []
+exclude = []                     # default: None
+exclude_add = []                 # default: []
 exclude_dirs = [".git", ".hg", ".svn", ".idea", ".gradle", ".venv", "venv", "env", "node_modules", "build", "dist", "target", "__pycache__", ".pytest_cache", ".mypy_cache", ".ruff_cache", "site-packages"] # default: None
-exclude_dirs_add = []              # default: []
+exclude_dirs_add = []            # default: []
 
 [dump]
 file_format = "{opener}\n{content}{closer}\n" # default: same value
-absolute_paths = false             # default: false
-remove_comments = false            # default: false
-remove_docs = false                # default: false
-compact_json = false               # default: false
-strip_leading_whitespace = false    # default: false
+absolute_paths = false           # default: false
+remove_comments = false          # default: false
+remove_docs = false              # default: false
+compact_json = false             # default: false
+strip_leading_whitespace = false # default: false
 
 [cache]
-enabled = true                     # default: true
+enabled = true                   # default: true
 path = "~/.cache/sift/index.sqlite3" # default: None, resolved from XDG
 
 [restore]
-force = false                      # default: false
+force = false                    # default: false
 
 [keys]
-toggle = "x"                       # default: "x"
-toggle_visibility = "X"            # default: "X"
-toggle_extensions = "e"            # default: "e"
-toggle_actions = "a"               # default: "a"
-toggle_units = "u"                 # default: "u"
-focus_view_filter = "f"            # default: "f"
-focus_selection_filter = "s"       # default: "s"
-next_view = "ctrl+tab"             # default: "ctrl+tab"
-show_tree = "1"                    # default: "1"
-show_table = "2"                   # default: "2"
-show_preview = "3"                 # default: "3"
-show_log = "4"                     # default: "4"
-open_preview = "o"                 # default: "o"
-down_vim = "j"                     # default: "j"
-up_vim = "k"                       # default: "k"
-down_emacs = "ctrl+n"              # default: "ctrl+n"
-up_emacs = "ctrl+p"                # default: "ctrl+p"
-tree_left = "h"                    # default: "h"
-tree_right = "l"                   # default: "l"
-tree_collapse_all = "H"            # default: "H"
-preview_wrap = "w"                 # default: "w"
-quit = "q"                         # default: "q"
+toggle = "x"                     # default: "x"
+toggle_visibility = "X"          # default: "X"
+toggle_extensions = "e"          # default: "e"
+toggle_actions = "a"             # default: "a"
+toggle_units = "u"               # default: "u"
+focus_view_filter = "f"          # default: "f"
+focus_selection_filter = "s"     # default: "s"
+next_view = "ctrl+tab"           # default: "ctrl+tab"
+show_tree = "1"                  # default: "1"
+show_table = "2"                 # default: "2"
+show_preview = "3"               # default: "3"
+show_log = "4"                   # default: "4"
+open_preview = "o"               # default: "o"
+down_vim = "j"                   # default: "j"
+up_vim = "k"                     # default: "k"
+down_emacs = "ctrl+n"            # default: "ctrl+n"
+up_emacs = "ctrl+p"              # default: "ctrl+p"
+tree_left = "h"                  # default: "h"
+tree_right = "l"                 # default: "l"
+tree_collapse_all = "H"          # default: "H"
+preview_wrap = "w"               # default: "w"
+quit = "q"                       # default: "q"
 ```
 
 The supported environment variables are `SIFT_SCAN_PRESETS`, `SIFT_CACHE_PATH`, and `SIFT_NO_CACHE=1` (`src/sift/config.py:177-183`).
@@ -352,4 +356,4 @@ Run the suite with:
 uv run pytest -q
 ```
 
-The observed result was 201 passed in 25.84 seconds. See [tests/README.md](tests/README.md) for fixtures and the test map. See [src/sift/README.md](src/sift/README.md) for architecture and module contracts.
+The observed result was 250 passed in 29.94 seconds. See [tests/README.md](tests/README.md) for fixtures and the test map. See [src/sift/README.md](src/sift/README.md) for architecture and module contracts.

@@ -1,3 +1,7 @@
+| [Русский](README.ru.md) |
+
+***WARNING: This application is currently under active development (Alpha release). Features may change, and bugs may exist. Use with caution!***
+
 # Test guide
 
 ## Running the suite
@@ -20,10 +24,7 @@ uv run pytest -m tui
 
 The dev group declares `pytest` and `pytest-asyncio` (`pyproject.toml:19-20`).
 
-Async tests use `asyncio_mode = "auto"` and the Textual test pilot. The
-configuration is in `pyproject.toml:29-38`; tests start apps with
-`async with app.run_test() as pilot` and wait for workers with
-`await pilot.pause()` (`tui/test_tui_smoke.py`).
+Async tests use `asyncio_mode = "auto"` and the Textual test pilot. The configuration is in `pyproject.toml:29-38`; tests start apps with `async with app.run_test() as pilot` and wait for workers with `await pilot.pause()` (`tui/test_tui_smoke.py`).
 
 ## Directory Structure
 
@@ -33,11 +34,7 @@ configuration is in `pyproject.toml:29-38`; tests start apps with
 
 ## Fixtures
 
-`isolated_home` redirects `HOME`, `USERPROFILE`, `XDG_CONFIG_HOME`, and
-`XDG_CACHE_HOME` into `tmp_path`. It clears `SIFT_SCAN_PRESETS`,
-`SIFT_CACHE_PATH`, and `SIFT_NO_CACHE`, then changes the current directory
-to `tmp_path` so project configuration and the developer's cache do not
-affect the test (`conftest.py:11-27`).
+`isolated_home` redirects `HOME`, `USERPROFILE`, `XDG_CONFIG_HOME`, and `XDG_CACHE_HOME` into `tmp_path`. It clears `SIFT_SCAN_PRESETS`, `SIFT_CACHE_PATH`, and `SIFT_NO_CACHE`, then changes the current directory to `tmp_path` so project configuration and the developer's cache do not affect the test (`conftest.py:11-27`).
 
 `sample_tree` creates the following files (`conftest.py:30-44`):
 
@@ -52,10 +49,7 @@ src/
     d.py
 ```
 
-The autouse `_isolated_sift_logger` fixture removes logger handlers after
-each test. `LogPane` registers a rotating file handler on mount, so the
-fixture prevents those handlers from leaking between tests
-(`conftest.py:47-63`).
+The autouse `_isolated_sift_logger` fixture removes logger handlers after each test. `LogPane` registers a rotating file handler on mount, so the fixture prevents those handlers from leaking between tests (`conftest.py:47-63`).
 
 ## Test map
 
@@ -87,5 +81,4 @@ This table names the test files that exercise each implementation area.
 
 ## Adding a test
 
-Use `tmp_path` for files and add `isolated_home` when a test touches config or
-cache behavior. Import `SiftApp` from `sift.tui` for app tests.
+Use `tmp_path` for files and add `isolated_home` when a test touches config or cache behavior. Import `SiftApp` from `sift.tui` for app tests.
