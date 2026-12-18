@@ -34,7 +34,7 @@ async def test_set_support_marks_unavailable() -> None:
         ):
             cb = pane.query_one(cb_id, Checkbox)
             assert cb.disabled is True
-            assert "(0)" in str(cb.label)
+            assert "(0/5)" in str(cb.label)
 
 
 async def test_set_support_enables_with_count() -> None:
@@ -49,7 +49,8 @@ async def test_set_support_enables_with_count() -> None:
         pane = app.query_one(ActionsPane)
         pane.set_support(support)
         await pilot.pause()
-        assert pane.query_one("#remove-comments", Checkbox).label == "Comments (3)"
+        assert pane.query_one("#remove-comments", Checkbox).label == "Comments (3/5)"
+        assert pane.query_one("#remove-docs", Checkbox).label == "Docs (2/5)"
         assert pane.query_one("#compact-json", Checkbox).disabled is True
 
 

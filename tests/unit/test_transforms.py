@@ -4,12 +4,16 @@ from pathlib import Path
 
 import pytest
 
+from sift.core.transforms import dispatch
 from sift.core.transforms import (
+    TRANSFORM_OPERATIONS,
     compact_json,
+    operation_support_reason,
     prepare_content,
     remove_comments_for_file,
     remove_docs_for_file,
     strip_is_unsafe,
+    supported_transform_operations,
 )
 
 
@@ -126,6 +130,57 @@ def test_json_compaction_preserves_string_whitespace(tmp_path: Path) -> None:
 
     assert result == '{"key":"keep  spaces","count":1}\n'
     assert compact_json(source, tmp_path / "sample.json") == result
+
+
+def test_operation_support_is_reported_per_format(tmp_path: Path) -> None:
+    python_operations = supported_transform_operations(tmp_path / "sample.py")
+    json_operations = supported_transform_operations(tmp_path / "sample.json")
+    yaml_operations = supported_transform_operations(tmp_path / "sample.yaml")
+
+    assert python_operations == {"remove_comments", "remove_docs"}
+    assert json_operations == {"compact_json", "strip_leading_whitespace"}
+    assert yaml_operations == set()
+    assert len(TRANSFORM_OPERATIONS) == 4
+    assert operation_support_reason(tmp_path / "sample.go", "remove_docs")
+    assert operation_support_reason(tmp_path / "sample.py", "compact_json")
+
+
+def test_kotlin_operations_are_unavailable_without_optional_dependency(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(dispatch, "_kotlin_available", lambda: False)
+
+    assert supported_transform_operations(tmp_path / "sample.kt") == {
+        "strip_leading_whitespace"
+    }
+    reason = operation_support_reason(tmp_path / "sample.kt", "remove_comments")
+    assert reason is not None
+    assert "uv sync --extra kotlin" in reason
+
+
+def test_prepare_content_skips_unsupported_operations_and_reports_them(
+    tmp_path: Path,
+) -> None:
+    source = '{\n  "key": "keep  spaces"\n}\n'
+    unsupported: list[tuple[str, str]] = []
+
+    result = prepare_content(
+        source,
+        tmp_path / "sample.json",
+        remove_comments=True,
+        remove_docs=True,
+        compact_json_files=True,
+        on_unsupported=lambda operation, reason: unsupported.append(
+            (operation, reason)
+        ),
+    )
+
+    assert result == '{"key":"keep  spaces"}\n'
+    assert [operation for operation, _ in unsupported] == [
+        "remove_docs",
+        "remove_comments",
+    ]
+    assert all(reason for _, reason in unsupported)
 
 
 @pytest.mark.parametrize(

@@ -149,7 +149,7 @@ The module defines `FileToggleRequested`, `DirectoryToggleRequested`, `Extension
 
 ### Widgets
 
-`ActionsPane` owns the four transform checkboxes and `DUMP` button (`tui/widgets/actions.py:10-11`, `tui/widgets/actions.py:68-79`). The app reads the checkbox state when it prepares `DumpOptions` (`tui/app.py:579-588`).
+`ActionsPane` presents operation checkboxes with eligible/selected file counts and the `DUMP` button (`tui/widgets/actions.py`). Each requested operation is dispatched per file; unsupported operation/file combinations are skipped and reported as warnings rather than preventing supported transforms from running.
 
 `ExtensionsPane` builds extension rows with selection counts and visibility state. It posts `ExtensionToggleRequested` rather than changing the engine (`tui/widgets/extensions.py:18-24`, `tui/widgets/extensions.py:51-84`, `tui/widgets/extensions.py:127-146`). `styled_extension_row` supplies the circle and dim/normal style (`tui/format.py:11-16`, `tui/format.py:54-76`).
 

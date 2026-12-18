@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from textual.app import ComposeResult
 from textual.containers import Vertical
-from textual.widgets import Button, Checkbox
+from textual.widgets import Button, Checkbox, Label
 
 from sift.engine import TransformSupport
 
@@ -68,6 +68,8 @@ class ActionsPane(Vertical):
     """
 
     def compose(self) -> ComposeResult:
+        yield Label("Operations", id="operations-title")
+        yield Label("eligible/selected", id="operations-help")
         yield Checkbox("comments", id="remove-comments")
         yield Checkbox("docs", id="remove-docs")
         yield Checkbox("json", id="compact-json")
@@ -99,9 +101,9 @@ class ActionsPane(Vertical):
             info = support.get(name)
             cb = self.query_one(css_id, Checkbox)
 
-            if info is None or not info.available:
+            if info is None:
                 cb.disabled = True
-                cb.label = f"{base_label} (0)"
+                cb.label = f"{base_label} (0/0)"
             else:
-                cb.disabled = False
-                cb.label = f"{base_label} ({info.count})"
+                cb.disabled = not info.available
+                cb.label = f"{base_label} ({info.count}/{info.total})"

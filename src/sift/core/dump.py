@@ -45,10 +45,12 @@ def write_dump_stream(
 ) -> DumpResult:
     """Write selected files to a stream; collect non-fatal per-file errors.
 
-    Transform errors (invalid JSON, Python syntax errors during Python
-    transformations, or Kotlin syntax errors during Kotlin comment removal)
-    are recorded as ``kind="transform"`` and the file is written unmodified.
-    Read errors skip the file.
+    Unsupported operations are reported per file as ``unsupported_transform``
+    and skipped without blocking other applicable operations. Transform errors
+    (invalid JSON, Python syntax errors during Python transformations, or
+    Kotlin syntax errors during Kotlin comment removal) are recorded as
+    ``kind="transform"`` and the file is written unmodified. Read errors skip
+    the file.
     """
     written = 0
     errors: list[DumpError] = []
@@ -75,6 +77,15 @@ def write_dump_stream(
             )
             continue
 
+        def report_unsupported(operation: str, reason: str) -> None:
+            report(
+                DumpError(
+                    path=source_file.path,
+                    message=f"{operation} skipped: {reason}",
+                    kind="unsupported_transform",
+                )
+            )
+
         try:
             content = prepare_content(
                 original,
@@ -83,6 +94,7 @@ def write_dump_stream(
                 remove_docs=remove_docs,
                 compact_json_files=compact_json_files,
                 strip_leading_whitespace=strip_leading_whitespace,
+                on_unsupported=report_unsupported,
             )
         except ValueError as exc:
             report(

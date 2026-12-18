@@ -5,7 +5,9 @@ from pathlib import Path
 
 import pytest
 
+from sift import cli
 from sift.core import SourceFile, write_dump_stream
+from sift.markers import iter_dump_files
 
 
 @pytest.mark.parametrize(
@@ -71,3 +73,74 @@ def test_kotlin_syntax_errors_are_reported_per_file(tmp_path: Path) -> None:
     assert "invalid Kotlin syntax" in error.message
     assert "line 2, column" in error.message
     assert source in output.getvalue()
+
+
+def test_mixed_file_types_receive_only_supported_operations(tmp_path: Path) -> None:
+    root = tmp_path / "source"
+    root.mkdir()
+    samples = {
+        "sample.py": '"""module docs"""\n# remove me\nvalue = 1\n',
+        "sample.json": '{\n  "key": "keep  spaces"\n}\n',
+        "sample.txt": "  plain text\n",
+        "sample.c": "int main() {\n  return 0; // remove me\n}\n",
+    }
+    files = []
+    for name, source in samples.items():
+        path = root / name
+        path.write_text(source, encoding="utf-8")
+        files.append(SourceFile(path=path, root=root, relative_path=name))
+    output = io.StringIO()
+
+    result = write_dump_stream(
+        files,
+        output,
+        remove_comments=True,
+        remove_docs=True,
+        compact_json_files=True,
+        strip_leading_whitespace=True,
+    )
+
+    dumped = dict(iter_dump_files(output.getvalue()))
+    assert result.written == len(samples)
+    assert all(error.kind == "unsupported_transform" for error in result.errors)
+    assert len(result.errors) == 8
+    assert "module docs" not in dumped["sample.py"]
+    assert "remove me" not in dumped["sample.py"]
+    assert '{"key":"keep  spaces"}' in dumped["sample.json"]
+    assert dumped["sample.txt"] == "plain text\n"
+    assert "remove me" not in dumped["sample.c"]
+    assert any("compact_json skipped" in error.message for error in result.errors)
+
+
+def test_cli_mixed_file_types_warns_and_writes_supported_operations(
+    tmp_path: Path,
+    isolated_home: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    root = tmp_path / "source"
+    root.mkdir()
+    (root / "sample.py").write_text(
+        '"""module docs"""\n# remove me\nvalue = 1\n', encoding="utf-8"
+    )
+    (root / "sample.json").write_text(
+        '{\n  "key": "keep  spaces"\n}\n', encoding="utf-8"
+    )
+    output = tmp_path / "mixed.sift.txt"
+
+    result = cli.main(
+        [
+            str(root),
+            "--output",
+            str(output),
+            "--remove-comments",
+            "--remove-docs",
+            "--compact-json",
+        ]
+    )
+
+    assert result == 0
+    dumped = dict(iter_dump_files(output.read_text(encoding="utf-8")))
+    assert "module docs" not in dumped["sample.py"]
+    assert "remove me" not in dumped["sample.py"]
+    assert '{"key":"keep  spaces"}' in dumped["sample.json"]
+    assert "warning:" in capsys.readouterr().err

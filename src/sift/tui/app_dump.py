@@ -7,7 +7,7 @@ from pathlib import Path
 from textual import work
 from textual.widgets import Checkbox
 
-from ..core import SourceFile, validate_comment_support, validate_doc_support
+from ..core import SourceFile
 from ..engine import DumpOptions
 from .screens import OverwriteConfirmationScreen
 from .screens.dialogs import DumpModalScreen
@@ -64,15 +64,6 @@ class DumpMixin:
             return
 
         opts = self._build_effective_dump_options()
-
-        try:
-            if opts.remove_comments:
-                validate_comment_support(selected)
-            if opts.remove_docs:
-                validate_doc_support(selected)
-        except (OSError, ValueError) as exc:
-            self.notify(str(exc), title="Could not create dump", severity="error")
-            return
 
         if output.exists() or output.is_symlink():
             self.push_screen(

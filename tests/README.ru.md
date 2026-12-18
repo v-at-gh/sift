@@ -71,6 +71,7 @@ src/
 | Интеграция дампа/восстановления | `integration/test_roundtrip.py` | Полный цикл записи и маркеры в содержимом. |
 | `tui/bindings.py` | `tui/test_tui_bindings.py` | Композиция привязок, приоритетный флаг выхода (quit) и настроенные переопределения клавиш. |
 | `tui/cli.py` | `tui/test_tui_cli.py` | Позиционные корни и повторяющиеся аргументы фильтров. |
+| `tui/widgets/actions.py` | `tui/test_tui_actions.py`, `integration/test_tui_dump.py` | Количество подходящих/выбранных элементов, выбор независимых операций и особенности дампа данных в смешанном формате. |
 | `tui/widgets/extensions.py` | `tui/test_tui_extensions.py` | Строки расширений, отправленные запросы, сохранение курсора и видимость. |
 | `tui/widgets/file_table.py` | `tui/test_tui_file_table.py` | Строки, маркеры выбора, сортировка заголовков, временные метки и сообщения. |
 | `tui/widgets/file_tree.py` | `tui/test_tui_file_tree.py` | Развертывание, выбор, навигация, сортировка и запросы предварительного просмотра. |

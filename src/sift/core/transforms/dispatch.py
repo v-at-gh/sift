@@ -9,12 +9,22 @@ from .c_style import C_STYLE_COMMENT_OPTIONS, remove_c_style_comments
 from ..files import SourceFile
 from .kotlin import (
     KOTLIN_EXTENSIONS,
+    _kotlin_available,
     get_kotlin_parser,
     remove_kotlin_comments,
     remove_kotlin_doc_comments,
 )
+from .json_transform import compact_json
 from .python import PYTHON_EXTENSIONS, remove_python_comments, remove_python_docstrings
 from .rust import remove_rust_doc_comments
+from .whitespace import LEADING_WHITESPACE_RE, strip_is_unsafe
+
+TRANSFORM_OPERATIONS = (
+    "remove_comments",
+    "remove_docs",
+    "compact_json",
+    "strip_leading_whitespace",
+)
 
 
 def remove_comments_for_file(source: str, path: Path) -> str:
@@ -57,6 +67,76 @@ def remove_docs_for_file(source: str, path: Path) -> str:
     raise ValueError(
         f"documentation removal does not support extension {extension or '<none>'}: {path}"
     )
+
+
+def operation_support_reason(path: Path, operation: str) -> str | None:
+    """Return why an operation cannot run on *path*, or ``None`` if supported."""
+    extension = path.suffix.lower()
+    if operation == "remove_comments":
+        if extension in PYTHON_EXTENSIONS or extension in C_STYLE_COMMENT_OPTIONS:
+            return None
+        if extension in KOTLIN_EXTENSIONS:
+            if _kotlin_available():
+                return None
+            return (
+                "Kotlin comment removal requires optional dependencies; run "
+                "`uv sync --extra kotlin` in the project environment"
+            )
+        return f"comment removal does not support extension {extension or '<none>'}"
+    if operation == "remove_docs":
+        if extension in PYTHON_EXTENSIONS or extension == ".rs":
+            return None
+        if extension in KOTLIN_EXTENSIONS:
+            if _kotlin_available():
+                return None
+            return (
+                "Kotlin documentation removal requires optional dependencies; run "
+                "`uv sync --extra kotlin` in the project environment"
+            )
+        if extension in C_STYLE_COMMENT_OPTIONS and extension != ".go":
+            return None
+        if extension == ".go":
+            return (
+                "Go uses ordinary // comments for documentation, so identifying "
+                "them requires syntax-aware declaration analysis"
+            )
+        return (
+            "documentation removal does not support extension "
+            f"{extension or '<none>'}"
+        )
+    if operation == "compact_json":
+        if extension == ".json":
+            return None
+        return f"JSON compaction requires a .json file, not {extension or '<none>'}"
+    if operation == "strip_leading_whitespace":
+        if not strip_is_unsafe(path):
+            return None
+        return (
+            "leading-whitespace stripping is unsafe for this format "
+            f"({path.name})"
+        )
+    raise ValueError(f"unknown transform operation: {operation}")
+
+
+def supported_transform_operations(path: Path) -> frozenset[str]:
+    """Operations applicable to a file, excluding unavailable optional tooling."""
+    return frozenset(
+        operation
+        for operation in TRANSFORM_OPERATIONS
+        if operation_support_reason(path, operation) is None
+    )
+
+
+def apply_supported_operation(source: str, path: Path, operation: str) -> str:
+    if operation == "remove_docs":
+        return remove_docs_for_file(source, path)
+    if operation == "remove_comments":
+        return remove_comments_for_file(source, path)
+    if operation == "compact_json":
+        return compact_json(source, path)
+    if operation == "strip_leading_whitespace":
+        return LEADING_WHITESPACE_RE.sub("", source)
+    raise ValueError(f"unknown transform operation: {operation}")
 
 
 def validate_comment_support(files: Iterable[SourceFile]) -> None:

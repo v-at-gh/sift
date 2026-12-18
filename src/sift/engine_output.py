@@ -65,54 +65,18 @@ class OutputMixin:
 
 def transform_support_counts(engine: SiftEngine) -> dict[str, tuple[int, int]]:
     """Return each transform's supported-file count and selection total."""
-    from .core import (
-        C_STYLE_COMMENT_OPTIONS,
-        KOTLIN_EXTENSIONS,
-        PYTHON_EXTENSIONS,
-        _kotlin_available,
-        strip_is_unsafe,
-    )
+    from .core.transforms import TRANSFORM_OPERATIONS, supported_transform_operations
 
     selected = engine.selected_files() if engine.selection else []
     total = len(selected)
     if total == 0:
-        return {
-            name: (0, 0)
-            for name in (
-                "remove_comments",
-                "remove_docs",
-                "compact_json",
-                "strip_leading_whitespace",
-            )
-        }
+        return {operation: (0, 0) for operation in TRANSFORM_OPERATIONS}
 
-    kotlin_ok = _kotlin_available()
-    n_comments = n_docs = n_json = n_strip = 0
+    counts = {operation: 0 for operation in TRANSFORM_OPERATIONS}
     for source_file in selected:
-        extension = source_file.extension
-        if (
-            extension in PYTHON_EXTENSIONS
-            or (extension in KOTLIN_EXTENSIONS and kotlin_ok)
-            or (extension in C_STYLE_COMMENT_OPTIONS)
-        ):
-            n_comments += 1
-        if (
-            extension in PYTHON_EXTENSIONS
-            or (extension in KOTLIN_EXTENSIONS and kotlin_ok)
-            or (
-                extension == ".rs"
-                or (extension in C_STYLE_COMMENT_OPTIONS and extension != ".go")
-            )
-        ):
-            n_docs += 1
-        if extension == ".json":
-            n_json += 1
-        if not strip_is_unsafe(source_file.path):
-            n_strip += 1
+        for operation in supported_transform_operations(source_file.path):
+            counts[operation] += 1
 
     return {
-        "remove_comments": (n_comments, total),
-        "remove_docs": (n_docs, total),
-        "compact_json": (n_json, total),
-        "strip_leading_whitespace": (n_strip, total),
+        operation: (counts[operation], total) for operation in TRANSFORM_OPERATIONS
     }

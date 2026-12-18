@@ -62,7 +62,7 @@ This table names the test files that exercise each implementation area.
 | `core/transforms/` transformations | `unit/test_strip.py`, `unit/test_transforms.py` | Language-specific comment/doc removal, JSON compaction, and whitespace safety. |
 | `core/files.py` binary detection | `integration/test_binary.py` | Empty/text/binary files, probe window, and missing-file result. |
 | `cli.py`, `core/` package, restore dispatch | `integration/test_cli.py` | Dump modes, invalid arguments, dry run, and CLI restore. |
-| `core/transforms/` error handling | `integration/test_transform_errors.py` | Per-file Python, Kotlin, and JSON syntax errors with original content preserved. |
+| `core/transforms/` dispatch and errors | `integration/test_transform_errors.py` | Mixed-format dispatch, unsupported-operation warnings, and per-file Python, Kotlin, and JSON syntax errors with original content preserved. |
 | `config.py` | `unit/test_config.py` | Presets, config merge, environment overrides, and CLI override behavior. |
 | `engine.py` and `engine_*.py` | `unit/test_engine.py`, integration and TUI engine callers | Stable engine imports, view/selection initialization, count invalidation, directory metadata, dump, and restore behavior. |
 | `filters.py` | `unit/test_filters.py` | Expression parsing, glob matching, visibility, and selection operations. |
@@ -71,6 +71,7 @@ This table names the test files that exercise each implementation area.
 | Dump/restore integration | `integration/test_roundtrip.py` | Full round trip and marker-containing content. |
 | `tui/bindings.py` | `tui/test_tui_bindings.py` | Binding composition, priority quit binding, and configured key overrides. |
 | `tui/cli.py` | `tui/test_tui_cli.py` | Positional roots and repeatable filter arguments. |
+| `tui/widgets/actions.py` | `tui/test_tui_actions.py`, `integration/test_tui_dump.py` | Eligible/selected counts, independent operation selection, and mixed-format dump behavior. |
 | `tui/widgets/extensions.py` | `tui/test_tui_extensions.py` | Extension rows, posted requests, cursor retention, and visibility. |
 | `tui/widgets/file_table.py` | `tui/test_tui_file_table.py` | Rows, selection markers, header sorting, timestamps, and messages. |
 | `tui/widgets/file_tree.py` | `tui/test_tui_file_tree.py` | Expansion, selection, navigation, sorting, and preview requests. |

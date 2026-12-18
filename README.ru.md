@@ -249,23 +249,23 @@ usage: sift-tui [-h] [--include GLOB[,GLOB...]] [--exclude GLOB[,GLOB...]]
                 [--exclude-dir GLOB[,GLOB...]]
                 [DIR ...]
 
-SIFT -- Интерактивный файловый «Проходитель» SIFT.
+SIFT -- SIFT's Interactive File Trawler.
 
-Позиционные аргументы:
-  DIR                   корневые каталоги исходников (по умолчанию: из конфига или текущий
-                        каталог)
+positional arguments:
+  DIR                   source roots (default: from config or current
+                        directory)
 
-опции:
-  -h, --help            показать это сообщение помощи и выйти
+options:
+  -h, --help            show this help message and exit
   --include GLOB[,GLOB...]
-                        включать только совпадающие файлы (повторимо; заменяет
-                        включения config/preset)
+                        only include matching files (repeatable; replaces
+                        config/preset includes)
   --exclude GLOB[,GLOB...]
-                        исключить совпадающие файлы (повторимо; заменяет
-                        исключения config/preset)
+                        exclude matching files (repeatable; replaces
+                        config/preset excludes)
   --exclude-dir GLOB[,GLOB...]
-                        исключить совпадающие каталоги (повторимо; заменяет
-                        исключения config/preset)
+                        exclude matching directories (repeatable; replaces
+                        config/preset excludes)
 ```
 
 ### `sift-restore`
@@ -275,16 +275,16 @@ SIFT -- Интерактивный файловый «Проходитель» S
 ```text
 usage: sift-restore [-h] [--dry-run] [--force] dump target
 
-Восстанавливает файлы из дампа SIFT в целевой каталог.
+Restore files from a SIFT dump into a target directory.
 
-Позиционные аргументы:
-  dump        файл дампа SIFT для чтения
-  target      каталог, куда записывать файлы
+positional arguments:
+  dump        SIFT dump file to read
+  target      directory to write files into
 
-опции:
-  -h, --help  показать это сообщение помощи и выйти
-  --dry-run   перечислить записи без какой-либо записи
-  --force     перезаписать существующие файлы (по умолчанию: отказ)
+options:
+  -h, --help  show this help message and exit
+  --dry-run   list entries without writing anything
+  --force     overwrite existing files (default: refuse)
 ```
 
 | Аргумент или флаг | Значение по умолчанию | Использование |

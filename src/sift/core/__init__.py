@@ -24,8 +24,8 @@ from .transforms import (
     strip_is_unsafe,
     validate_comment_support,
     validate_doc_support,
-    _kotlin_available,
 )
+from .transforms.kotlin import _kotlin_available
 from .dump import (
     DEFAULT_FILE_FORMAT,
     DumpError,

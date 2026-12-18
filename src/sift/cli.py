@@ -14,8 +14,6 @@ from .config import (
 )
 from .core import (
     expand_format_escapes,
-    validate_comment_support,
-    validate_doc_support,
     validate_roots,
 )
 from .engine import DumpOptions, ScanOptions, SiftEngine
@@ -154,11 +152,6 @@ def _run_dump(args: argparse.Namespace, parser: argparse.ArgumentParser) -> int:
     if args.dry_run:
         return _print_dry_run(engine, files, output_path, config.dump.absolute_paths)
 
-    if config.dump.remove_comments:
-        validate_comment_support(files)
-    if config.dump.remove_docs:
-        validate_doc_support(files)
-
     return _write_dump(
         engine,
         files,
@@ -261,7 +254,7 @@ def _write_dump(
         result = engine.write_dump(files, output_path, options)
         print(f"Wrote {result.written} file(s) to {output_path}", file=sys.stderr)
     for err in result.errors:
-        kind = "warning" if err.kind == "transform" else "error"
+        kind = "error" if err.kind == "read" else "warning"
         print(f"{kind}: {err.path}: {err.message}", file=sys.stderr)
     return 0
 

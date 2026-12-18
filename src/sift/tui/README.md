@@ -30,7 +30,7 @@ The app starts a background scan and rebuilds its views after scan completion (`
 
 - `PreviewPane` displays the highlighted file unless it detects a binary file or a file larger than 512 KiB (`widgets/preview.py:33-58`).
 - `LogPane` writes to the visible log and, when possible, the cache directory's `session.log` (`widgets/log_pane.py:42-79`).
-- `ActionsPane` owns comment, docs, JSON, and whitespace transform checkboxes plus the `DUMP` button (`widgets/actions.py:68-79`).
+- `ActionsPane` owns independently selectable comment, docs, JSON, and whitespace operations plus the `DUMP` button (`widgets/actions.py`). Each checkbox shows eligible/selected counts; during a dump, requested operations run only for supported file types and unsupported combinations are reported as warnings.
 
 The dump button opens `DumpModalScreen` for an output path. If that path exists, `OverwriteConfirmationScreen` asks before replacing it (`app.py:547-559`, `app.py:599-605`, `screens/overwrite.py:15-64`, `screens/overwrite.py:66-111`). The app reads transform checkbox values, builds `DumpOptions`, and delegates the write to `SiftEngine` (`app.py:579-588`, `app.py:661-668`).
 
