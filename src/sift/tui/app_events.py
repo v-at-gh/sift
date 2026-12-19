@@ -19,8 +19,15 @@ class EventLogicMixin:
     def _refresh_selection_labels(self) -> None:
         if self.engine is None:
             return
+        tabs = self.query_one("#views", TabbedContent)
+        active = tabs.active
         for view in self.file_views:
-            view.refresh_markers(self.engine)
+            key = view.id.removeprefix("file-")
+            tab_id = f"{key}-tab"
+            if tab_id == active:
+                view.refresh_markers(self.engine)
+            else:
+                self._dirty_views.add(key)
         self.query_one(ExtensionsPane).rebuild(self.engine)
         self._update_summary()
         self.query_one(ActionsPane).set_support(self.engine.transform_support())

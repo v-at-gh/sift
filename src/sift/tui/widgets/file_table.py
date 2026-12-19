@@ -127,19 +127,20 @@ class FileTableView(SiftDataTableView):
         return ("file", f) if f else (None, None)
 
     def refresh_markers(self, engine: SiftEngine) -> None:
-        for row_key, f in self._row_to_file.items():
-            selected = engine.selection.is_selected(f)
-            path_str = (
-                self._engine.get_display_path(f)
-                if self._engine is not None
-                else f.relative_path
-            )
-            row = styled_selection_row(
-                file_marker(selected),
-                path_str,
-                "bold" if selected else "dim",
-            )
-            self.update_cell(row_key, "name", row)
+        with self._update_scope():
+            for row_key, f in self._row_to_file.items():
+                selected = engine.selection.is_selected(f)
+                path_str = (
+                    self._engine.get_display_path(f)
+                    if self._engine is not None
+                    else f.relative_path
+                )
+                row = styled_selection_row(
+                    file_marker(selected),
+                    path_str,
+                    "bold" if selected else "dim",
+                )
+                self.update_cell(row_key, "name", row)
 
     def _iter_length_cells(self) -> Iterable[tuple[str, int]]:
         return ((k, f.size) for k, f in self._row_to_file.items())
