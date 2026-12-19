@@ -128,16 +128,28 @@ class SettingsModalScreen(ModalScreen[bool]):
     CSS = """
     SettingsModalScreen { align: center middle; background: $background 65%; }
     #settings-dialog {
-        width: 78; max-width: 90%; height: auto; max-height: 85%;
-        border: round $primary; background: $surface; padding: 1 2;
+        width: 78; max-width: 90%;
+        height: 85%;
+        max-height: 85%;
+        border: round $primary;
+        background: $surface;
+        padding: 1 2;
+        layout: vertical;
     }
-    #settings-container { height: auto; max-height: 60%; overflow-y: auto; }
+    #settings-container {
+        height: 1fr;
+        overflow-y: auto;
+    }
+    #settings-buttons {
+        height: 3;
+        margin-top: 1;
+        align: right middle;
+    }
+    #settings-buttons Button { margin-left: 1; }
     .view-section { border: solid $panel; padding: 1; margin-bottom: 1; }
     .view-heading { text-style: bold; margin-bottom: 1; color: $accent; }
     .column-row { height: 3; align: left middle; margin-bottom: 0; }
     .col-label { width: 35; }
-    #settings-buttons { align: right middle; height: 3; margin-top: 1; }
-    #settings-buttons Button { margin-left: 1; }
     """
 
     def __init__(self, file_views: list[FileView], engine: SiftEngine | None) -> None:

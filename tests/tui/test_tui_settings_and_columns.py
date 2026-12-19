@@ -153,3 +153,39 @@ async def test_settings_modal_single_registration(engine: SiftEngine, sample_tre
             assert call_count == 1
         finally:
             SettingsModalScreen.on_button_pressed = original_handler
+
+
+async def test_settings_buttons_visible_at_small_size(engine: SiftEngine, sample_tree: Path) -> None:
+    app = SiftApp([sample_tree])
+    async with app.run_test(size=(60, 20)) as pilot:
+        for _ in range(20):
+            await pilot.pause(0.05)
+
+        screen = SettingsModalScreen(app.file_views, app.engine)
+        app.push_screen(screen)
+        await pilot.pause()
+
+        apply_btn = screen.query_one("#settings-apply", Button)
+        cancel_btn = screen.query_one("#settings-cancel", Button)
+        screen_height = screen.size.height
+
+        assert apply_btn.region.bottom <= screen_height
+        assert cancel_btn.region.bottom <= screen_height
+
+
+async def test_buttons_visible_at_minimum_size(engine: SiftEngine, sample_tree: Path) -> None:
+    app = SiftApp([sample_tree])
+    async with app.run_test(size=(50, 15)) as pilot:
+        for _ in range(20):
+            await pilot.pause(0.05)
+
+        screen = SettingsModalScreen(app.file_views, app.engine)
+        app.push_screen(screen)
+        await pilot.pause()
+
+        apply_btn = screen.query_one("#settings-apply", Button)
+        cancel_btn = screen.query_one("#settings-cancel", Button)
+        screen_height = screen.size.height
+
+        assert apply_btn.region.bottom <= screen_height
+        assert cancel_btn.region.bottom <= screen_height
