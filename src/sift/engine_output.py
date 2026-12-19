@@ -72,9 +72,17 @@ def transform_support_counts(engine: SiftEngine) -> dict[str, tuple[int, int]]:
     if total == 0:
         return {operation: (0, 0) for operation in TRANSFORM_OPERATIONS}
 
+    if not hasattr(engine, "_transform_support_cache") or engine._transform_support_cache is None:
+        engine._transform_support_cache = {}
+    cache = engine._transform_support_cache
+
     counts = {operation: 0 for operation in TRANSFORM_OPERATIONS}
     for source_file in selected:
-        for operation in supported_transform_operations(source_file.path):
+        ops = cache.get(source_file.identity)
+        if ops is None:
+            ops = supported_transform_operations(source_file.path)
+            cache[source_file.identity] = ops
+        for operation in ops:
             counts[operation] += 1
 
     return {

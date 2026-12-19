@@ -56,25 +56,32 @@ class ExtensionsPane(Vertical):
             self._columns_created = True
 
         counts = _counts_by_ext(engine)
-        table.clear(columns=False)
-        self._row_keys.clear()
-        index_of: dict[str, int] = {}
-        widest = 0
+        try:
+            update_scope = self.app.batch_update()
+        except (AttributeError, RuntimeError):
+            from contextlib import nullcontext
+            update_scope = nullcontext()
 
-        for i, ext in enumerate(engine.view.all_extensions):
-            enabled = engine.view.is_extension_enabled(ext)
-            total, selected = counts.get(ext, (0, 0))
-            row, width = styled_extension_row(
-                ext,
-                enabled=enabled,
-                total=total,
-                selected=selected,
-            )
-            widest = max(widest, width)
-            row_key = f"ext:{ext}"
-            self._row_keys[ext] = row_key
-            index_of[row_key] = i
-            table.add_row(row, key=row_key)
+        with update_scope:
+            table.clear(columns=False)
+            self._row_keys.clear()
+            index_of: dict[str, int] = {}
+            widest = 0
+
+            for i, ext in enumerate(engine.view.all_extensions):
+                enabled = engine.view.is_extension_enabled(ext)
+                total, selected = counts.get(ext, (0, 0))
+                row, width = styled_extension_row(
+                    ext,
+                    enabled=enabled,
+                    total=total,
+                    selected=selected,
+                )
+                widest = max(widest, width)
+                row_key = f"ext:{ext}"
+                self._row_keys[ext] = row_key
+                index_of[row_key] = i
+                table.add_row(row, key=row_key)
 
         self.styles.width = max(
             MIN_PANE_WIDTH, min(MAX_PANE_WIDTH, widest + BORDER_AND_PADDING)
