@@ -153,12 +153,16 @@ class SiftApp(ScanMixin, ActionsMixin, EventLogicMixin, DumpMixin, App[None]):
         with log_phase("directory_toggle_handler", logger):
             if self.engine is None:
                 return
-            files = self.engine.visible_files_under(msg.directory)
+            with log_phase("visible_files_under", logger):
+                files = self.engine.visible_files_under(msg.directory)
             if not files:
                 return
-            all_selected = all(self.engine.selection.is_selected(f) for f in files)
-            self.engine.set_files_selected(files, not all_selected)
-            self._refresh_selection_labels()
+            with log_phase("all_selected_check", logger, {"count": len(files)}):
+                all_selected = all(self.engine.selection.is_selected(f) for f in files)
+            with log_phase("set_files_selected", logger, {"count": len(files)}):
+                self.engine.set_files_selected(files, not all_selected)
+            with log_phase("refresh_selection_labels_dispatch", logger):
+                self._refresh_selection_labels()
 
     def on_current_file_changed(self, msg: CurrentFileChanged) -> None:
         self.query_one(PreviewPane).load(msg.source_file)
