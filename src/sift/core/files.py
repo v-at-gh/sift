@@ -45,10 +45,19 @@ class SourceFile:
     ctime_ns: int = 0
     extension: str = field(init=False)
     identity: str = field(init=False)
+    ancestors: tuple[Path, ...] = field(init=False)
 
     def __post_init__(self) -> None:
         object.__setattr__(self, "extension", self.path.suffix.lower())
         object.__setattr__(self, "identity", os.path.abspath(self.path))
+        ancestor_list = []
+        curr = self.path.parent
+        while True:
+            ancestor_list.append(curr)
+            if curr == self.root or curr.parent == curr:
+                break
+            curr = curr.parent
+        object.__setattr__(self, "ancestors", tuple(ancestor_list))
 
 
 def validate_roots(raw_roots: Iterable[str | Path]) -> list[Path]:

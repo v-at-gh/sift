@@ -123,31 +123,27 @@ class SelectionMixin:
         have_dir_counts = self._dir_counts is not None
 
         changed_files = []
-        by_dir: dict[tuple[Path, Path], int] = {}
         delta_val = 1 if selected else -1
 
         visible_count = len(self.visible_files()) if have_stats else 0
-        is_full_bulk = (visible_count > 0 and len(files_list) == visible_count)
+        current_selected_count = len(engine.selection.selected)
+        is_full_select = (selected and current_selected_count == 0 and len(files_list) == visible_count)
+        is_full_deselect = (not selected and current_selected_count == len(files_list) and len(files_list) == visible_count)
+        is_full_bulk = is_full_select or is_full_deselect
 
         with log_phase("set_files_selected.filter_stats", logger, {"n_files": len(files_list), "bulk": is_full_bulk}):
             if is_full_bulk and have_stats:
-                changed_files = [f for f in files_list if engine.selection.is_selected(f) != selected]
-                self._selection_stats.set_all_selected(selected)
-                if have_dir_counts:
-                    for f in changed_files:
-                        parent = f.path.parent
-                        key = (parent, f.root)
-                        by_dir[key] = by_dir.get(key, 0) + 1
+                changed_files = files_list
+                if selected:
+                    self._selection_stats.set_all_selected(True)
+                else:
+                    self._selection_stats.set_all_selected(False)
             else:
                 for f in files_list:
                     if engine.selection.is_selected(f) != selected:
                         changed_files.append(f)
                         if have_stats:
                             self._selection_stats.update_single(f, selected)
-                        if have_dir_counts:
-                            parent = f.path.parent
-                            key = (parent, f.root)
-                            by_dir[key] = by_dir.get(key, 0) + 1
 
         if not changed_files:
             return
@@ -156,16 +152,11 @@ class SelectionMixin:
             engine.selection.set_files_selected(changed_files, selected)
 
         if have_dir_counts:
-            with log_phase("set_files_selected.dir_counts_apply", logger, {"unique_parents": len(by_dir)}):
+            with log_phase("set_files_selected.dir_counts_apply", logger, {"changed_files": len(changed_files)}):
                 deltas: dict[Path, int] = {}
-                for (parent, root), count in by_dir.items():
-                    delta = count * delta_val
-                    current = parent
-                    while True:
-                        deltas[current] = deltas.get(current, 0) + delta
-                        if current == root or current.parent == current:
-                            break
-                        current = current.parent
+                for f in changed_files:
+                    for anc in f.ancestors:
+                        deltas[anc] = deltas.get(anc, 0) + delta_val
 
                 for current, net_delta in deltas.items():
                     if current in self._dir_counts:
