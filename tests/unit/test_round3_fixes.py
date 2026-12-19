@@ -114,8 +114,8 @@ def test_stats_match_full_recompute_after_bulk(engine: SiftEngine) -> None:
 def test_transform_support_cache_persists(engine: SiftEngine) -> None:
     engine.apply_selection("replace", "*.py")
     engine.transform_support()
-    cache1 = engine._transform_support_cache
-    assert len(cache1) > 0
+    stats1 = engine.selection_stats()
+    assert len(stats1.extension_transform_support) > 0
     engine.toggle_file(engine.visible_files()[0])
-    cache2 = engine._transform_support_cache
-    assert cache1 is cache2
+    stats2 = engine.selection_stats()
+    assert stats1.extension_transform_support is stats2.extension_transform_support
