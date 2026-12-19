@@ -60,13 +60,9 @@ class SelectionStats:
             for op in ops:
                 self.transform_counts[op] -= 1
 
-    def update_bulk(self, files: list[SourceFile], selected: bool, cache: dict[str, frozenset[str]], selection: SelectionModel) -> None:
+    def update_bulk(self, files: list[SourceFile], selected: bool, cache: dict[str, frozenset[str]]) -> None:
         for f in files:
-            currently_selected = selection.is_selected(f)
-            if selected and not currently_selected:
-                self.update_single(f, True, cache)
-            elif not selected and currently_selected:
-                self.update_single(f, False, cache)
+            self.update_single(f, selected, cache)
 
     def ext_counts(self) -> dict[str, tuple[int, int]]:
         res = {}
@@ -92,7 +88,11 @@ class SelectionMixin:
         new_selected = engine.selection.is_selected(source_file)
         logger.debug("toggle_file path=%s -> selected=%s", source_file.relative_path, new_selected)
         if getattr(self, "_selection_stats", None) is not None:
-            self._selection_stats.update_single(source_file, new_selected, getattr(self, "_transform_support_cache", {}))
+            cache = getattr(self, "_transform_support_cache", None)
+            if cache is None:
+                cache = {}
+                self._transform_support_cache = cache
+            self._selection_stats.update_single(source_file, new_selected, cache)
         if self._dir_counts is not None:
             delta = 1 if not was_selected else -1
             current = source_file.path.parent
@@ -116,26 +116,40 @@ class SelectionMixin:
         if not files_list:
             return
 
-        changed_files = [
-            f for f in files_list
-            if engine.selection.is_selected(f) != selected
-        ]
+        have_stats = getattr(self, "_selection_stats", None) is not None
+        have_dir_counts = self._dir_counts is not None
+
+        changed_files = []
+        by_dir: dict[tuple[Path, Path], int] = {}
+        delta_val = 1 if selected else -1
+        cache = getattr(self, "_transform_support_cache", None)
+        if have_stats and cache is None:
+            cache = {}
+            self._transform_support_cache = cache
+
+        for f in files_list:
+            if engine.selection.is_selected(f) != selected:
+                changed_files.append(f)
+                if have_stats:
+                    self._selection_stats.update_single(f, selected, cache)
+                if have_dir_counts:
+                    parent = f.path.parent
+                    key = (parent, f.root)
+                    by_dir[key] = by_dir.get(key, 0) + 1
+
         if not changed_files:
             return
 
         engine.selection.set_files_selected(changed_files, selected)
 
-        if getattr(self, "_selection_stats", None) is not None:
-            self._selection_stats.update_bulk(changed_files, selected, getattr(self, "_transform_support_cache", {}), engine.selection)
-
-        if self._dir_counts is not None:
-            delta = 1 if selected else -1
+        if have_dir_counts:
             deltas: dict[Path, int] = {}
-            for f in changed_files:
-                current = f.path.parent
+            for (parent, root), count in by_dir.items():
+                delta = count * delta_val
+                current = parent
                 while True:
                     deltas[current] = deltas.get(current, 0) + delta
-                    if current == f.root or current.parent == current:
+                    if current == root or current.parent == current:
                         break
                     current = current.parent
 

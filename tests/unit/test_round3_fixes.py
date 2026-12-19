@@ -87,3 +87,35 @@ def test_transform_support_cache_by_extension(engine: SiftEngine) -> None:
     for op, (cnt, tot) in support1.items():
         assert support2[op].count == cnt
         assert support2[op].total == tot
+
+
+def test_stats_updated_incrementally_on_bulk(engine: SiftEngine) -> None:
+    files = engine.visible_files()[:3]
+    engine.set_files_selected(files, True)
+    stats = engine.selection_stats()
+    assert stats.total_selected == 3
+
+    engine.set_files_selected(files, False)
+    assert stats.total_selected == 0
+
+
+def test_stats_match_full_recompute_after_bulk(engine: SiftEngine) -> None:
+    files = engine.visible_files()[:4]
+    engine.set_files_selected(files, True)
+    stats = engine.selection_stats()
+    ext_counts_inc = stats.ext_counts()
+
+    engine._invalidate_view()
+    stats_full = engine.selection_stats()
+    assert stats_full.ext_counts() == ext_counts_inc
+    assert stats_full.transform_counts_dict() == stats.transform_counts_dict()
+
+
+def test_transform_support_cache_persists(engine: SiftEngine) -> None:
+    engine.apply_selection("replace", "*.py")
+    engine.transform_support()
+    cache1 = engine._transform_support_cache
+    assert len(cache1) > 0
+    engine.toggle_file(engine.visible_files()[0])
+    cache2 = engine._transform_support_cache
+    assert cache1 is cache2
