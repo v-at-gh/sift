@@ -2,7 +2,17 @@ name: Tests
 
 on:
   push:
+    paths-ignore:
+      - '*.md'
+      - '**/*.md'
+      - '.gitignore'
+      - '**/.gitignore'
   pull_request:
+    paths-ignore:
+      - '*.md'
+      - '**/*.md'
+      - '.gitignore'
+      - '**/.gitignore'
   workflow_dispatch:
 
 permissions:
