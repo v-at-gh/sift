@@ -228,6 +228,9 @@ __marimo__/
 .sift.toml
 .sift.toml.bak
 
+# AI/Human rendez vous point
+reports/
+
 # Editors / OS
 .DS_Store
 .idea/
