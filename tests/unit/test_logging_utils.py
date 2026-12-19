@@ -116,3 +116,19 @@ def test_toggle_file_emits_debug_log(sample_tree: Path, isolated_home: Path, cap
         engine.toggle_file(f)
 
     assert any("toggle_file path=" in record.message for record in caplog.records)
+
+
+def test_log_pane_does_not_force_debug_level(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv("SIFT_DEBUG", raising=False)
+    import sift.logging_utils
+    sift.logging_utils._logging_initialized = False
+    logger = logging.getLogger("sift")
+    logger.handlers.clear()
+    logger.setLevel(logging.NOTSET)
+
+    from sift.tui.widgets.log_pane import LogPane
+    pane = LogPane()
+    pane._setup_logging()
+
+    assert logger.level == logging.INFO
+    assert not logger.isEnabledFor(logging.DEBUG)

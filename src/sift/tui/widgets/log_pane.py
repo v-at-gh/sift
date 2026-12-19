@@ -71,8 +71,10 @@ class LogPane(RichLog):
                     "%(asctime)s %(levelname)s %(message)s",
                 )
             )
+            handler.setLevel(logging.INFO)
             logger.addHandler(handler)
-            logger.setLevel(logging.DEBUG)
+            if logger.level == logging.NOTSET:
+                logger.setLevel(logging.INFO)
             self._log_file = log_file
         except OSError:
             self._log_file = None
