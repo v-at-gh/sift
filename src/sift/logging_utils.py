@@ -27,15 +27,21 @@ def setup_debug_logging() -> Path | None:
     Returns the log file Path if enabled, or None otherwise. Idempotent.
     """
     global _logging_initialized
-    if _logging_initialized:
-        for h in logging.getLogger("sift").handlers:
-            if isinstance(h, FlushingRotatingFileHandler):
-                return Path(h.baseFilename) if h.baseFilename else None
-
     debug_env = os.environ.get("SIFT_DEBUG", "").strip().lower()
     is_debug = debug_env in {"1", "true", "yes", "on"}
+    logger = logging.getLogger("sift")
+
     if not is_debug:
+        for h in list(logger.handlers):
+            if isinstance(h, FlushingRotatingFileHandler):
+                logger.removeHandler(h)
+        _logging_initialized = False
         return None
+
+    if _logging_initialized:
+        for h in logger.handlers:
+            if isinstance(h, FlushingRotatingFileHandler):
+                return Path(h.baseFilename) if h.baseFilename else None
 
     log_path_str = os.environ.get("SIFT_DEBUG_LOG", "").strip()
     if log_path_str:

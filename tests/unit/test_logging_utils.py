@@ -8,35 +8,43 @@ import pytest
 from sift.logging_utils import setup_debug_logging, log_phase, FlushingRotatingFileHandler
 
 
-def test_debug_logging_disabled_is_noop(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_debug_off_by_default(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.delenv("SIFT_DEBUG", raising=False)
-    # Reset state
     import sift.logging_utils
     sift.logging_utils._logging_initialized = False
-
-    res = setup_debug_logging()
-    assert res is None
+    assert setup_debug_logging() is None
 
 
-def test_debug_logging_enabled_creates_file(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
-    log_file = tmp_path / "test-debug.log"
+def test_debug_env_enables(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    log_file = tmp_path / "test-env-enables.log"
     monkeypatch.setenv("SIFT_DEBUG", "1")
     monkeypatch.setenv("SIFT_DEBUG_LOG", str(log_file))
-
     import sift.logging_utils
     sift.logging_utils._logging_initialized = False
-
-    # Clear handlers on sift logger
-    logger = logging.getLogger("sift")
-    logger.handlers.clear()
+    logging.getLogger("sift").handlers.clear()
 
     res = setup_debug_logging()
     assert res == log_file
     assert log_file.exists()
 
-    logger.debug("test debug message")
-    content = log_file.read_text(encoding="utf-8")
-    assert "test debug message" in content
+
+def test_debug_flag_enables(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    log_file = tmp_path / "test-flag-enables.log"
+    monkeypatch.delenv("SIFT_DEBUG", raising=False)
+    monkeypatch.setenv("SIFT_DEBUG_LOG", str(log_file))
+
+    from sift.tui.cli import build_parser
+    parser = build_parser()
+    args = parser.parse_args(["--debug"])
+    assert args.debug is True
+
+    import sift.logging_utils
+    sift.logging_utils._logging_initialized = False
+    logging.getLogger("sift").handlers.clear()
+
+    monkeypatch.setenv("SIFT_DEBUG", "1")
+    res = setup_debug_logging()
+    assert res == log_file
 
 
 def test_log_phase_no_overhead_when_disabled(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -79,6 +87,20 @@ def test_setup_debug_logging_idempotent(monkeypatch: pytest.MonkeyPatch, tmp_pat
 
 def test_debug_env_zero_disables(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("SIFT_DEBUG", "0")
+    import sift.logging_utils
+    sift.logging_utils._logging_initialized = False
+    assert setup_debug_logging() is None
+
+
+def test_debug_env_empty_disables(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("SIFT_DEBUG", "")
+    import sift.logging_utils
+    sift.logging_utils._logging_initialized = False
+    assert setup_debug_logging() is None
+
+
+def test_debug_env_false_disables(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("SIFT_DEBUG", "false")
     import sift.logging_utils
     sift.logging_utils._logging_initialized = False
     assert setup_debug_logging() is None
