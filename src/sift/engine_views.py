@@ -3,8 +3,12 @@
 from __future__ import annotations
 
 from pathlib import Path
+import logging
+import time
 
 from .core import SourceFile
+
+logger = logging.getLogger("sift.engine")
 
 
 class ViewMixin:
@@ -56,8 +60,11 @@ class ViewMixin:
 
     def _rebuild_dir_counts(self) -> None:
         """Recompute visible per-directory (total, selected) counts."""
+        start = time.perf_counter()
         counts: dict[Path, list[int]] = {}
-        for source_file in self._visible_cache or ():
+        visible_files = self._visible_cache or ()
+        file_count = len(visible_files)
+        for source_file in visible_files:
             selected = 1 if source_file.identity in self.selection.selected else 0
             current = source_file.path.parent
             while True:
@@ -70,6 +77,8 @@ class ViewMixin:
         self._dir_counts = {
             directory: tuple(values) for directory, values in counts.items()
         }
+        duration = (time.perf_counter() - start) * 1000.0
+        logger.debug("_rebuild_dir_counts rebuilt for %d files in %.3f ms", file_count, duration)
 
     def set_view_patterns(self, expr: str) -> None:
         self._require_scan("set_view_patterns").view.set_patterns(expr)
