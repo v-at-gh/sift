@@ -41,7 +41,7 @@ from .widgets import (
     PreviewPane,
 )
 import logging
-from sift.logging_utils import log_phase, setup_debug_logging
+from sift.logging_utils import log_phase
 
 logger = logging.getLogger("sift.tui")
 
@@ -56,7 +56,6 @@ class SiftApp(ScanMixin, ActionsMixin, EventLogicMixin, DumpMixin, App[None]):
     def __init__(
         self, roots: list[Path] | None = None, config: SiftConfig | None = None
     ) -> None:
-        setup_debug_logging()
         self._config = config or load_config()
         super().__init__()
         self._default_output = ""

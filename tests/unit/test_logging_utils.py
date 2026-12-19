@@ -75,3 +75,22 @@ def test_setup_debug_logging_idempotent(monkeypatch: pytest.MonkeyPatch, tmp_pat
     logger = logging.getLogger("sift")
     handlers = [h for h in logger.handlers if isinstance(h, FlushingRotatingFileHandler)]
     assert len(handlers) == 1
+
+
+def test_debug_env_zero_disables(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("SIFT_DEBUG", "0")
+    import sift.logging_utils
+    sift.logging_utils._logging_initialized = False
+    assert setup_debug_logging() is None
+
+
+def test_toggle_file_emits_debug_log(sample_tree: Path, isolated_home: Path, caplog: pytest.LogCaptureFixture) -> None:
+    from sift.engine import SiftEngine, ScanOptions
+    engine = SiftEngine([sample_tree], use_cache=False)
+    engine.scan(ScanOptions(include_patterns=["*.py"]))
+    f = engine.visible_files()[0]
+
+    with caplog.at_level(logging.DEBUG, logger="sift.engine_selection"):
+        engine.toggle_file(f)
+
+    assert any("toggle_file path=" in record.message for record in caplog.records)

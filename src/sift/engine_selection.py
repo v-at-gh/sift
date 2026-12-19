@@ -3,9 +3,12 @@
 from __future__ import annotations
 
 from collections.abc import Iterable
+import logging
 from pathlib import Path
 
 from .core import SourceFile
+
+logger = logging.getLogger(__name__)
 
 
 class SelectionMixin:
@@ -16,6 +19,8 @@ class SelectionMixin:
         engine = self._require_scan("toggle_file")
         was_selected = engine.selection.is_selected(source_file)
         engine.selection.toggle_file(source_file)
+        new_selected = engine.selection.is_selected(source_file)
+        logger.debug("toggle_file path=%s -> selected=%s", source_file.relative_path, new_selected)
         if self._dir_counts is not None:
             delta = 1 if not was_selected else -1
             current = source_file.path.parent
@@ -63,10 +68,12 @@ class SelectionMixin:
                     self._dir_counts[current] = (tot, sel + delta)
         else:
             self._invalidate_selection_counts()
+        logger.debug("set_files_selected n=%d -> selected=%s", len(files_list), selected)
 
     def apply_selection(self, mode: str, expr: str) -> int:
         n = self._require_scan("apply_selection").selection.apply_pattern(mode, expr)
         self._invalidate_selection_counts()
+        logger.debug("apply_selection mode=%s pattern=%s -> %d files", mode, expr, n)
         return n
 
     def count_selection_matches(self, expr: str) -> int:
