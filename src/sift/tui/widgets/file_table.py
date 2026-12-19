@@ -18,6 +18,10 @@ from ..format import (
 )
 from ..messages import FileToggleRequested
 from .base import SiftDataTableView
+import logging
+from sift.logging_utils import log_phase
+
+logger = logging.getLogger("sift.tui")
 
 MAX_TABLE_ROWS = 1000
 
@@ -127,20 +131,21 @@ class FileTableView(SiftDataTableView):
         return ("file", f) if f else (None, None)
 
     def refresh_markers(self, engine: SiftEngine) -> None:
-        with self._update_scope():
-            for row_key, f in self._row_to_file.items():
-                selected = engine.selection.is_selected(f)
-                path_str = (
-                    self._engine.get_display_path(f)
-                    if self._engine is not None
-                    else f.relative_path
-                )
-                row = styled_selection_row(
-                    file_marker(selected),
-                    path_str,
-                    "bold" if selected else "dim",
-                )
-                self.update_cell(row_key, "name", row)
+        with log_phase("table.refresh_markers", logger, {"rows": len(self._row_to_file)}):
+            with self._update_scope():
+                for row_key, f in self._row_to_file.items():
+                    selected = engine.selection.is_selected(f)
+                    path_str = (
+                        self._engine.get_display_path(f)
+                        if self._engine is not None
+                        else f.relative_path
+                    )
+                    row = styled_selection_row(
+                        file_marker(selected),
+                        path_str,
+                        "bold" if selected else "dim",
+                    )
+                    self.update_cell(row_key, "name", row)
 
     def _iter_length_cells(self) -> Iterable[tuple[str, int]]:
         return ((k, f.size) for k, f in self._row_to_file.items())

@@ -10,6 +10,10 @@ from .widgets import (
     PreviewPane,
 )
 from .widgets.file_table import MAX_TABLE_ROWS
+import logging
+from sift.logging_utils import log_phase
+
+logger = logging.getLogger("sift.tui")
 
 VIEW_FILTER_DEBOUNCE = 0.25
 SELECTION_COUNT_DEBOUNCE = 0.15
@@ -21,16 +25,21 @@ class EventLogicMixin:
             return
         tabs = self.query_one("#views", TabbedContent)
         active = tabs.active
-        for view in self.file_views:
-            key = view.id.removeprefix("file-")
-            tab_id = f"{key}-tab"
-            if tab_id == active:
-                view.refresh_markers(self.engine)
-            else:
-                self._dirty_views.add(key)
-        self.query_one(ExtensionsPane).rebuild(self.engine)
-        self._update_summary()
-        self.query_one(ActionsPane).set_support(self.engine.transform_support())
+        with log_phase("refresh_selection_labels", logger):
+            for view in self.file_views:
+                key = view.id.removeprefix("file-")
+                tab_id = f"{key}-tab"
+                if tab_id == active:
+                    with log_phase(f"view.refresh_markers({key})", logger):
+                        view.refresh_markers(self.engine)
+                else:
+                    self._dirty_views.add(key)
+            with log_phase("extensions_rebuild", logger):
+                self.query_one(ExtensionsPane).rebuild(self.engine)
+            with log_phase("update_summary", logger):
+                self._update_summary()
+            with log_phase("actions_set_support", logger):
+                self.query_one(ActionsPane).set_support(self.engine.transform_support())
 
     def _invalidate_views(self) -> None:
         self._dirty_views = {v.id.removeprefix("file-") for v in self.file_views}

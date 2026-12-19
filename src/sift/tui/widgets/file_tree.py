@@ -28,6 +28,10 @@ from ..messages import (
     FileToggleRequested,
 )
 from .base import SiftDataTableView
+import logging
+from sift.logging_utils import log_phase
+
+logger = logging.getLogger("sift.tui")
 
 
 def _tree_sort_key(engine: SiftEngine, column: str):
@@ -178,24 +182,25 @@ class FileTreeView(SiftDataTableView):
                     pass
 
     def refresh_markers(self, engine: SiftEngine) -> None:
-        with self._update_scope():
-            for key, (kind, item) in self._row_keys.items():
-                prefix = self._row_prefixes.get(key, "")
-                if kind == "file":
-                    selected = engine.selection.is_selected(item)
-                    text = Text()
-                    text.append(prefix, style="dim")
-                    text.append(file_marker(selected), style="bold" if selected else "dim")
-                    text.append(f" {item.path.name}", style="bold" if selected else "dim")
-                    self.update_cell(key, "name", text)
-                else:
-                    total, selected = engine.dir_counts(item)
-                    style = selection_style(selected, total)
-                    text = Text()
-                    text.append(prefix, style="dim")
-                    text.append(selection_marker(selected, total), style=style)
-                    text.append(f" {item.name or str(item)}/", style=style)
-                    self.update_cell(key, "name", text)
+        with log_phase("tree.refresh_markers", logger, {"rows": len(self._row_keys)}):
+            with self._update_scope():
+                for key, (kind, item) in self._row_keys.items():
+                    prefix = self._row_prefixes.get(key, "")
+                    if kind == "file":
+                        selected = engine.selection.is_selected(item)
+                        text = Text()
+                        text.append(prefix, style="dim")
+                        text.append(file_marker(selected), style="bold" if selected else "dim")
+                        text.append(f" {item.path.name}", style="bold" if selected else "dim")
+                        self.update_cell(key, "name", text)
+                    else:
+                        total, selected = engine.dir_counts(item)
+                        style = selection_style(selected, total)
+                        text = Text()
+                        text.append(prefix, style="dim")
+                        text.append(selection_marker(selected, total), style=style)
+                        text.append(f" {item.name or str(item)}/", style=style)
+                        self.update_cell(key, "name", text)
 
     def _iter_length_cells(self) -> Iterable[tuple[str, int]]:
         return self._row_sizes.items()

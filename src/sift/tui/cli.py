@@ -8,6 +8,7 @@ from pathlib import Path
 from ..config import apply_scan_cli_overrides, load_config
 from ..core import validate_roots
 from .app import SiftApp
+from sift.logging_utils import setup_debug_logging
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -45,6 +46,7 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def main(argv: list[str] | None = None) -> int:
+    setup_debug_logging()
     parser = build_parser()
     args = parser.parse_args(argv)
     try:

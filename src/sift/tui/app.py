@@ -40,6 +40,10 @@ from .widgets import (
     LogPane,
     PreviewPane,
 )
+import logging
+from sift.logging_utils import log_phase, setup_debug_logging
+
+logger = logging.getLogger("sift.tui")
 
 # --- main app ---
 
@@ -52,6 +56,7 @@ class SiftApp(ScanMixin, ActionsMixin, EventLogicMixin, DumpMixin, App[None]):
     def __init__(
         self, roots: list[Path] | None = None, config: SiftConfig | None = None
     ) -> None:
+        setup_debug_logging()
         self._config = config or load_config()
         super().__init__()
         self._default_output = ""
@@ -142,17 +147,19 @@ class SiftApp(ScanMixin, ActionsMixin, EventLogicMixin, DumpMixin, App[None]):
         self._toggle_extension(msg.extension)
 
     def on_file_toggle_requested(self, msg: FileToggleRequested) -> None:
-        self._toggle_file(msg.source_file)
+        with log_phase("file_toggle_handler", logger):
+            self._toggle_file(msg.source_file)
 
     def on_directory_toggle_requested(self, msg: DirectoryToggleRequested) -> None:
-        if self.engine is None:
-            return
-        files = self.engine.visible_files_under(msg.directory)
-        if not files:
-            return
-        all_selected = all(self.engine.selection.is_selected(f) for f in files)
-        self.engine.set_files_selected(files, not all_selected)
-        self._refresh_selection_labels()
+        with log_phase("directory_toggle_handler", logger):
+            if self.engine is None:
+                return
+            files = self.engine.visible_files_under(msg.directory)
+            if not files:
+                return
+            all_selected = all(self.engine.selection.is_selected(f) for f in files)
+            self.engine.set_files_selected(files, not all_selected)
+            self._refresh_selection_labels()
 
     def on_current_file_changed(self, msg: CurrentFileChanged) -> None:
         self.query_one(PreviewPane).load(msg.source_file)
