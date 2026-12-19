@@ -8,9 +8,7 @@ stable — both are requirements of cursor preservation across rebuilds.
 from __future__ import annotations
 
 from collections.abc import Iterable
-from contextlib import nullcontext
 from pathlib import Path
-from typing import ContextManager
 
 from rich.text import Text
 from textual.binding import Binding
@@ -159,12 +157,13 @@ class FileTreeView(SiftDataTableView):
         with self._update_scope():
             self._init_columns()
             for key, label, prefix, size, mtime, kind_item in rows:
-                self.add_row(
-                    label,
-                    format_size(size, self._human_sizes),
-                    format_datetime(mtime),
-                    key=key,
-                )
+                col_map = {
+                    "name": label,
+                    "length": format_size(size, self._human_sizes),
+                    "mtime": format_datetime(mtime),
+                }
+                cells = [col_map[k] for _, k, _ in self._columns_spec if k in col_map]
+                self.add_row(*cells, key=key)
                 self._row_prefixes[key] = prefix
                 self._row_sizes[key] = size
                 self._row_keys[key] = kind_item
@@ -305,12 +304,3 @@ class FileTreeView(SiftDataTableView):
         )
         if res is not None and self._engine is not None:
             self.rebuild(self._engine)
-
-    # --- private ---
-
-    def _update_scope(self) -> ContextManager:
-        """Batch UI refreshes when available; fall back to no-op."""
-        try:
-            return self.app.batch_update()
-        except (AttributeError, RuntimeError):
-            return nullcontext()

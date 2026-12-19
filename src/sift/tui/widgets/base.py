@@ -3,8 +3,9 @@
 from __future__ import annotations
 
 from collections.abc import Iterable
+from contextlib import nullcontext
 from pathlib import Path
-from typing import Protocol, runtime_checkable
+from typing import ContextManager, Protocol, runtime_checkable
 
 from textual.widgets import DataTable
 
@@ -17,6 +18,10 @@ from ..messages import CurrentFileChanged
 @runtime_checkable
 class FileView(Protocol):
     id: str | None
+
+    @property
+    def columns_spec(self) -> list[tuple[str, str, int | None]]:
+        ...
 
     def rebuild(self, engine: SiftEngine) -> None:
         ...
@@ -34,6 +39,23 @@ class FileView(Protocol):
         ...
 
 
+def validate_column_spec(
+    default_columns: list[tuple[str, str, int | None]],
+    requested_keys: list[str],
+) -> list[tuple[str, str, int | None]]:
+    """Validate requested column keys against default columns; fall back to default if invalid or missing 'name'."""
+    if not requested_keys or "name" not in requested_keys:
+        return list(default_columns)
+    default_map = {key: (label, key, width) for label, key, width in default_columns}
+    spec = []
+    for k in requested_keys:
+        if k in default_map:
+            spec.append(default_map[k])
+        else:
+            return list(default_columns)
+    return spec
+
+
 class SiftDataTableView(DataTable):
     """Base DataTable view hosting shared initialization, cursor, size, and sort helpers."""
 
@@ -46,10 +68,16 @@ class SiftDataTableView(DataTable):
             show_row_labels=False,
         )
         self._columns_created = False
+        self._columns_spec = list(self.COLUMNS)
         self._human_sizes = False
         self._sort_column: str = "name"
         self._sort_reverse: bool = False
         self._engine: SiftEngine | None = None
+
+    @property
+    def columns_spec(self) -> list[tuple[str, str, int | None]]:
+        """Read-only copy of active column specification."""
+        return list(self._columns_spec)
 
     @property
     def sort_column(self) -> str:
@@ -63,7 +91,7 @@ class SiftDataTableView(DataTable):
         length_width = 15 if not self._human_sizes else 9
         self.clear(columns=not self._columns_created)
         if not self._columns_created:
-            for label, key, width in self.COLUMNS:
+            for label, key, width in self._columns_spec:
                 w = width if key != "length" else length_width
                 self.add_column(label, key=key, width=w)
             self._columns_created = True
@@ -72,6 +100,10 @@ class SiftDataTableView(DataTable):
                 self.columns["length"].width = length_width
             except Exception:
                 pass
+
+    def set_columns(self, spec: list[tuple[str, str, int | None]]) -> None:
+        self._columns_spec = list(spec)
+        self._columns_created = False
 
     def _iter_length_cells(self) -> Iterable[tuple[str, int]]:
         return ()
@@ -116,3 +148,10 @@ class SiftDataTableView(DataTable):
             self._sort_column = column_key
             self._sort_reverse = column_key in default_reverse_cols
         return self._sort_column, self._sort_reverse
+
+    def _update_scope(self) -> ContextManager:
+        """Batch UI refreshes when available; fall back to no-op."""
+        try:
+            return self.app.batch_update()
+        except (AttributeError, RuntimeError):
+            return nullcontext()

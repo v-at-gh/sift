@@ -90,18 +90,19 @@ class FileTableView(SiftDataTableView):
 
         for idx, f in enumerate(to_show):
             selected = engine.selection.is_selected(f)
-            row = styled_selection_row(
+            row_label = styled_selection_row(
                 file_marker(selected),
                 engine.get_display_path(f),
                 "bold" if selected else "dim",
             )
-            self.add_row(
-                row,
-                format_size(f.size, self._human_sizes),
-                format_datetime(f.mtime_ns),
-                format_datetime(f.ctime_ns),
-                key=f.identity,
-            )
+            col_map = {
+                "name": row_label,
+                "length": format_size(f.size, self._human_sizes),
+                "mtime": format_datetime(f.mtime_ns),
+                "ctime": format_datetime(f.ctime_ns),
+            }
+            cells = [col_map[k] for _, k, _ in self._columns_spec if k in col_map]
+            self.add_row(*cells, key=f.identity)
             self._row_to_file[f.identity] = f
             self._index_of[f.identity] = idx
 

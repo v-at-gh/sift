@@ -69,12 +69,18 @@ class KeysConfig:
 
 
 @dataclass
+class ViewConfig:
+    columns: list[str] | None = None
+
+
+@dataclass
 class SiftConfig:
     scan: ScanConfig = field(default_factory=ScanConfig)
     dump: DumpConfig = field(default_factory=DumpConfig)
     cache: CacheConfig = field(default_factory=CacheConfig)
     restore: RestoreConfig = field(default_factory=RestoreConfig)
     keys: KeysConfig = field(default_factory=KeysConfig)
+    views: dict[str, ViewConfig] = field(default_factory=dict)
 
 
 # --- preset resolution ---
@@ -161,6 +167,12 @@ def _merge(into: SiftConfig, data: dict[str, Any]) -> None:
         for key, value in data["keys"].items():
             if hasattr(into.keys, key):
                 setattr(into.keys, key, value)
+    if "views" in data:
+        for view_key, view_data in data["views"].items():
+            if isinstance(view_data, dict) and "columns" in view_data:
+                cols = view_data["columns"]
+                if isinstance(cols, list):
+                    into.views[view_key] = ViewConfig(columns=[str(c) for c in cols])
 
 
 def load_config(*, cwd: Path | None = None) -> SiftConfig:

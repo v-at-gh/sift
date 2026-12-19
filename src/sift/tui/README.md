@@ -48,6 +48,11 @@ The dump button opens `DumpModalScreen` for an output path. If that path exists,
 
 Both `FileTreeView` and `FileTableView` inherit from `SiftDataTableView` (`src/sift/tui/widgets/base.py`), which centralizes shared DataTable initialization (`COLUMNS`), cursor tracking (`_current_key`), size reformatting, row highlight events, and header sort helpers.
 
+### Configurable View Columns & Settings Screen
+- **Config Schema**: Views can be configured in `.sift.toml` or `siftrc.toml` under `[views.<view_key>]` sections (e.g., `[views.table]` with `columns = ["name", "mtime", "length", "ctime"]`).
+- **Settings Screen**: Pressing `ctrl+,` opens `SettingsModalScreen`, allowing interactive reordering (Up/Down) and visibility toggling of columns per view with live-apply and Cancel rollback.
+- **Session-Only Persistence (v1)**: Column reordering and visibility changes apply live for the active session; no TOML write-back is performed in v1.
+
 ### Adding a New File View
 1. Create a widget subclassing `SiftDataTableView` and conforming to the `FileView` Protocol.
 2. In `SiftApp.compose()`, instantiate the view and append it to `self.file_views` (the view registry).

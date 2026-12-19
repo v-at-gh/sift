@@ -10,6 +10,7 @@ from textual.widgets import Input, Static
 from ..core import SourceFile
 from ..engine import ScanOptions, SiftEngine
 from .widgets import ActionsPane, ExtensionsPane, LogPane
+from .widgets.base import validate_column_spec
 
 
 def default_output_path(roots: list[Path]) -> str:
@@ -47,6 +48,13 @@ class ScanMixin:
         )
         self.query_one(ExtensionsPane).rebuild(engine)
         for view in self.file_views:
+            view_key = view.id.removeprefix("file-")
+            if view_key in self._config.views:
+                cfg_cols = self._config.views[view_key].columns
+                if cfg_cols:
+                    default_cols = type(view).COLUMNS
+                    spec = validate_column_spec(default_cols, cfg_cols)
+                    view.set_columns(spec)
             view.rebuild(engine)
         self._update_summary()
         self.query_one(ActionsPane).set_support(engine.transform_support())

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from textual.widgets import DataTable, Input, TabbedContent
 
+from .screens import SettingsModalScreen
 from .widgets import (
     ActionsPane,
     ExtensionsPane,
@@ -160,6 +161,11 @@ class ActionsMixin:
         if f:
             self.query_one(PreviewPane).load(f)
             tabs.active = "preview-tab"
+
+    def action_open_settings(self) -> None:
+        if isinstance(self.focused, Input):
+            return
+        self.push_screen(SettingsModalScreen(self.file_views, self.engine))
 
     def action_toggle_preview_wrap(self) -> None:
         if isinstance(self.focused, Input):
