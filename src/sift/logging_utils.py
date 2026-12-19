@@ -94,9 +94,9 @@ def log_phase(name: str, logger: logging.Logger, extra: dict | None = None) -> I
 
     start = time.perf_counter()
     extra_str = f" {extra}" if extra else ""
-    logger.debug("BEGIN phase '%s'%s", name, extra_str)
+    logger.debug("PHASE BEGIN '%s'%s", name, extra_str)
     try:
         yield
     finally:
         duration_ms = (time.perf_counter() - start) * 1000.0
-        logger.debug("END phase '%s' took %.3f ms%s", name, duration_ms, extra_str)
+        logger.debug("PHASE END   '%s' took %.3f ms%s", name, duration_ms, extra_str)
