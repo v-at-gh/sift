@@ -5,11 +5,11 @@ from __future__ import annotations
 from pathlib import Path
 
 from textual import work
-from textual.widgets import DataTable, Input, Static
+from textual.widgets import Input, Static
 
 from ..core import SourceFile
 from ..engine import ScanOptions, SiftEngine
-from .widgets import ActionsPane, ExtensionsPane, FileTableView, FileTreeView, LogPane
+from .widgets import ActionsPane, ExtensionsPane, LogPane
 
 
 def default_output_path(roots: list[Path]) -> str:
@@ -46,11 +46,12 @@ class ScanMixin:
             "Roots: " + " · ".join(str(r) for r in engine.roots)
         )
         self.query_one(ExtensionsPane).rebuild(engine)
-        self.query_one(FileTreeView).rebuild(engine)
-        self.query_one(FileTableView).rebuild(engine)
+        for view in self.file_views:
+            view.rebuild(engine)
         self._update_summary()
         self.query_one(ActionsPane).set_support(engine.transform_support())
-        self.query_one("#file-tree", DataTable).focus()
+        if self.file_views:
+            self.file_views[0].focus()
 
     def _toggle_extension(self, ext: str) -> None:
         if self.engine is None:

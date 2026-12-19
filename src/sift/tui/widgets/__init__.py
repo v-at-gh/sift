@@ -1,6 +1,7 @@
 """Self-contained TUI widgets."""
 
 from .actions import ActionsPane
+from .base import FileView, SiftDataTableView
 from .extensions import ExtensionsPane
 from .file_table import FileTableView
 from .file_tree import FileTreeView
@@ -12,7 +13,9 @@ __all__ = [
     "ExtensionsPane",
     "FileTableView",
     "FileTreeView",
+    "FileView",
     "LogErrorCountChanged",
     "LogPane",
     "PreviewPane",
+    "SiftDataTableView",
 ]

@@ -362,3 +362,25 @@ async def test_cursor_stays_on_collapsed_subdir(engine: SiftEngine) -> None:
         await pilot.pause()
         assert item not in tree._expanded
         assert tree.current_key() == subdir_key
+
+
+async def test_rebuild_idempotent_semantics(engine: SiftEngine) -> None:
+    """Regression: calling rebuild twice produces identical rows and cursor."""
+    app = _Host(engine)
+    async with app.run_test() as pilot:
+        await pilot.pause()
+        tree = app.query_one(FileTreeView)
+        tree.focus()
+        await pilot.press("enter")
+        await pilot.pause()
+        tree.move_cursor(row=1, column=0, animate=False, scroll=False)
+        await pilot.pause()
+        key_before = tree.current_key()
+        row_count_before = tree.row_count
+
+        tree.rebuild(engine)
+        tree.rebuild(engine)
+        await pilot.pause()
+        assert tree.row_count == row_count_before
+        assert tree.current_key() == key_before
+

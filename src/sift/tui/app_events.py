@@ -7,8 +7,6 @@ from textual.widgets import Input, Label, Static, TabbedContent
 from .widgets import (
     ActionsPane,
     ExtensionsPane,
-    FileTableView,
-    FileTreeView,
     PreviewPane,
 )
 from .widgets.file_table import MAX_TABLE_ROWS
@@ -21,37 +19,37 @@ class EventLogicMixin:
     def _refresh_selection_labels(self) -> None:
         if self.engine is None:
             return
-        self.query_one(FileTableView).refresh_markers(self.engine.selection)
-        self.query_one(FileTreeView).refresh_markers(self.engine)
+        for view in self.file_views:
+            view.refresh_markers(self.engine)
         self.query_one(ExtensionsPane).rebuild(self.engine)
         self._update_summary()
         self.query_one(ActionsPane).set_support(self.engine.transform_support())
 
     def _invalidate_views(self) -> None:
-        self._dirty_views = {"tree", "table"}
+        self._dirty_views = {v.id.removeprefix("file-") for v in self.file_views}
         self._rebuild_active_view()
 
     def _rebuild_active_view(self) -> None:
         if self.engine is None:
             return
         tabs = self.query_one("#views", TabbedContent)
-        if tabs.active == "tree-tab" and "tree" in self._dirty_views:
-            self.query_one(FileTreeView).rebuild(self.engine)
-            self._dirty_views.discard("tree")
-        elif tabs.active == "table-tab" and "table" in self._dirty_views:
-            self.query_one(FileTableView).rebuild(self.engine)
-            self._dirty_views.discard("table")
+        for view in self.file_views:
+            key = view.id.removeprefix("file-")
+            tab_id = f"{key}-tab"
+            if tabs.active == tab_id and key in self._dirty_views:
+                view.rebuild(self.engine)
+                self._dirty_views.discard(key)
 
     def _handle_tab_activated(self, event: TabbedContent.TabActivated) -> None:
         if event.tabbed_content.id != "views" or self.engine is None:
             return
         tab_id = event.tab.id if event.tab else ""
-        if tab_id == "tree-tab" and "tree" in self._dirty_views:
-            self.query_one(FileTreeView).rebuild(self.engine)
-            self._dirty_views.discard("tree")
-        elif tab_id == "table-tab" and "table" in self._dirty_views:
-            self.query_one(FileTableView).rebuild(self.engine)
-            self._dirty_views.discard("table")
+        for view in self.file_views:
+            key = view.id.removeprefix("file-")
+            expected_tab_id = f"{key}-tab"
+            if tab_id == expected_tab_id and key in self._dirty_views:
+                view.rebuild(self.engine)
+                self._dirty_views.discard(key)
         self.call_after_refresh(self._focus_active_view)
 
     def _handle_filter_changed(self, event: Input.Changed) -> None:

@@ -94,10 +94,21 @@ async def test_refresh_markers_does_not_rebuild(engine: SiftEngine) -> None:
         current = table.current_file()
         assert current is not None
         engine.toggle_file(current)
-        table.refresh_markers(engine.selection)
+        table.refresh_markers(engine)
         await pilot.pause()
         cell = table.get_cell_at((table.cursor_row, 0))
         assert cell.plain.startswith("●")
+
+
+async def test_file_table_current_kind_and_item(engine: SiftEngine) -> None:
+    app = _Host(engine)
+    async with app.run_test() as pilot:
+        await pilot.pause()
+        table = app.query_one(FileTableView)
+        kind, item = table.current_kind_and_item()
+        assert kind == "file"
+        assert isinstance(item, SourceFile)
+
 
 
 async def test_apply_sort_toggles_direction(engine: SiftEngine) -> None:

@@ -7,8 +7,6 @@ from textual.widgets import DataTable, Input, TabbedContent
 from .widgets import (
     ActionsPane,
     ExtensionsPane,
-    FileTableView,
-    FileTreeView,
     LogPane,
     PreviewPane,
 )
@@ -21,9 +19,8 @@ class ActionsMixin:
         wid = self.focused.id if self.focused else ""
         if wid == "extensions-table":
             ext = self.query_one(ExtensionsPane).current_extension()
-        if wid == "file-tree":
-            self.query_one(FileTreeView).toggle_current()
-            return
+        elif hasattr(self.focused, "toggle_current"):
+            self.focused.toggle_current()
 
     def action_toggle_visibility(self) -> None:
         if isinstance(self.focused, Input):
@@ -32,11 +29,9 @@ class ActionsMixin:
         wid = self.focused.id if self.focused else ""
         if wid == "extensions-table":
             ext = self.query_one(ExtensionsPane).current_extension()
-        elif wid == "file-table":
-            if (f := self.query_one(FileTableView).current_file()) is not None:
+        elif wid in {v.id for v in getattr(self, "file_views", [])}:
+            if (f := self.focused.current_file()) is not None:
                 ext = f.extension
-        elif wid == "file-tree":
-            ext = self.query_one(FileTreeView).current_extension()
         if ext is not None:
             self._toggle_extension(ext)
 
@@ -58,8 +53,8 @@ class ActionsMixin:
         if isinstance(self.focused, Input):
             return
         self._human_sizes = not self._human_sizes
-        self.query_one(FileTreeView).set_human_sizes(self._human_sizes)
-        self.query_one(FileTableView).set_human_sizes(self._human_sizes)
+        for view in getattr(self, "file_views", []):
+            view.set_human_sizes(self._human_sizes)
 
     def action_next_view(self) -> None:
         if isinstance(self.focused, Input):
@@ -99,10 +94,8 @@ class ActionsMixin:
         wid = self.focused.id
         if wid == "extensions-list":
             table = self.query_one(ExtensionsPane).query_one(DataTable)
-        elif wid == "file-table":
-            table = self.query_one(FileTableView)
-        elif wid == "file-tree":
-            table = self.query_one(FileTreeView)
+        elif wid in {v.id for v in getattr(self, "file_views", [])}:
+            table = self.focused
         else:
             return
         if table.row_count == 0:
@@ -115,27 +108,30 @@ class ActionsMixin:
             isinstance(self.focused, Input)
             or not self.focused
             or self.focused.id != "file-tree"
+            or not hasattr(self.focused, "collapse_current")
         ):
             return
-        self.query_one(FileTreeView).collapse_current()
+        self.focused.collapse_current()
 
     def action_tree_right(self) -> None:
         if (
             isinstance(self.focused, Input)
             or not self.focused
             or self.focused.id != "file-tree"
+            or not hasattr(self.focused, "expand_current")
         ):
             return
-        self.query_one(FileTreeView).expand_current()
+        self.focused.expand_current()
 
     def action_tree_collapse_all(self) -> None:
         if (
             isinstance(self.focused, Input)
             or not self.focused
             or self.focused.id != "file-tree"
+            or not hasattr(self.focused, "collapse_to_root")
         ):
             return
-        self.query_one(FileTreeView).collapse_to_root()
+        self.focused.collapse_to_root()
 
     def action_focus_view_filter(self) -> None:
         if not isinstance(self.focused, Input):
@@ -154,12 +150,13 @@ class ActionsMixin:
             return
         self._previous_tab = tabs.active
 
-        if tabs.active == "tree-tab":
-            f = self.query_one(FileTreeView).current_file()
-        elif tabs.active == "table-tab":
-            f = self.query_one(FileTableView).current_file()
-        else:
-            f = None
+        f = None
+        active_view = next(
+            (v for v in getattr(self, "file_views", []) if f"{v.id.removeprefix('file-')}-tab" == tabs.active),
+            None,
+        )
+        if active_view:
+            f = active_view.current_file()
         if f:
             self.query_one(PreviewPane).load(f)
             tabs.active = "preview-tab"
@@ -181,11 +178,11 @@ class ActionsMixin:
 
     def _focus_active_view(self) -> None:
         tabs = self.query_one("#views", TabbedContent)
-        if tabs.active == "tree-tab":
-            self.query_one(FileTreeView).focus()
-        elif tabs.active == "table-tab":
-            self.query_one(FileTableView).focus()
-        elif tabs.active == "preview-tab":
+        for view in getattr(self, "file_views", []):
+            if f"{view.id.removeprefix('file-')}-tab" == tabs.active:
+                view.focus()
+                return
+        if tabs.active == "preview-tab":
             self.query_one(PreviewPane).focus()
         elif tabs.active == "log-tab":
             self.query_one(LogPane).focus()

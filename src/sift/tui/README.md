@@ -35,3 +35,20 @@ The app starts a background scan and rebuilds its views after scan completion (`
 The dump button opens `DumpModalScreen` for an output path. If that path exists, `OverwriteConfirmationScreen` asks before replacing it (`app.py:547-559`, `app.py:599-605`, `screens/overwrite.py:15-64`, `screens/overwrite.py:66-111`). The app reads transform checkbox values, builds `DumpOptions`, and delegates the write to `SiftEngine` (`app.py:579-588`, `app.py:661-668`).
 
 `tui/messages.py` declares file, directory, extension, current-file, sorting, and log-count events. File and directory events are actively handled by the app even though a module comment labels them as upcoming extraction (`messages.py:7-11`, `app.py:407-440`).
+
+## FileView Protocol & View Registry
+
+### FileView Protocol
+`FileView` (`src/sift/tui/widgets/base.py`) defines a runtime checkable Protocol (`@runtime_checkable`) implemented by file-view widgets:
+- `rebuild(engine: SiftEngine) -> None`: Re-renders rows from engine state.
+- `refresh_markers(engine: SiftEngine) -> None`: Updates selection indicators in-place.
+- `set_human_sizes(human: bool) -> None`: Toggles size unit formatting.
+- `current_file() -> SourceFile | None`: Returns the currently highlighted file, if any.
+- `current_kind_and_item() -> tuple[str | None, Path | SourceFile | None]`: Returns the item kind and object at cursor.
+
+Both `FileTreeView` and `FileTableView` inherit from `SiftDataTableView` (`src/sift/tui/widgets/base.py`), which centralizes shared DataTable initialization (`COLUMNS`), cursor tracking (`_current_key`), size reformatting, row highlight events, and header sort helpers.
+
+### Adding a New File View
+1. Create a widget subclassing `SiftDataTableView` and conforming to the `FileView` Protocol.
+2. In `SiftApp.compose()`, instantiate the view and append it to `self.file_views` (the view registry).
+3. The app automatically manages scans, view invalidation, marker refreshes, sizing, and tab switching via the registry without hardcoding view class names.

@@ -7,6 +7,7 @@ stable — both are requirements of cursor preservation across rebuilds.
 
 from __future__ import annotations
 
+from collections.abc import Iterable
 from contextlib import nullcontext
 from pathlib import Path
 from typing import ContextManager
@@ -25,10 +26,10 @@ from ..format import (
     selection_style,
 )
 from ..messages import (
-    CurrentFileChanged,
     DirectoryToggleRequested,
     FileToggleRequested,
 )
+from .base import SiftDataTableView
 
 
 def _tree_sort_key(engine: SiftEngine, column: str):
@@ -53,7 +54,7 @@ def _entry_name(kind: str, item: Path | SourceFile) -> str:
     return item.path.name.casefold()
 
 
-class FileTreeView(DataTable):
+class FileTreeView(SiftDataTableView):
     """Hierarchical file view with per-row Length column.
 
     Expansion state lives inside the widget (a set of directories), so
@@ -64,29 +65,23 @@ class FileTreeView(DataTable):
     never mutates the engine itself.
     """
 
+    COLUMNS = [
+        ("Files", "name", None),
+        ("Length", "length", 15),
+        ("Modified", "mtime", 17),
+    ]
+
     BINDINGS = [
         Binding("enter", "select_cursor", "Select", show=False),
     ]
 
     def __init__(self, *, id: str | None = None) -> None:
-        super().__init__(
-            id=id,
-            cursor_type="row",
-            show_row_labels=False,
-        )
-        self._columns_created = False
-        self._expanded: set[Path] = set()
-        self._columns_created = False
+        super().__init__(id=id)
         self._expanded: set[Path] = set()
         self._row_keys: dict[str, tuple[str, Path | SourceFile]] = {}
         self._row_prefixes: dict[str, str] = {}
         self._row_sizes: dict[str, int] = {}
-        self._human_sizes = False
-        self._engine: SiftEngine | None = None
-        self._pending_scroll: tuple[int, int] | None = None
         self._index_of: dict[str, int] = {}
-        self._sort_column: str = "name"  # "name" | "length" | "mtime"
-        self._sort_reverse: bool = False
 
     # --- public API ---
 
@@ -103,7 +98,6 @@ class FileTreeView(DataTable):
         prev_row = self.cursor_row if self.row_count else 0
         prev_scroll = self.scroll_y
 
-        length_width = 15 if not self._human_sizes else 9
         # (key, Text label, prefix, size, mtime_ns, (kind, item))
         rows: list[tuple[str, Text, str, int, int, tuple[str, Path | SourceFile]]] = []
 
@@ -155,33 +149,6 @@ class FileTreeView(DataTable):
         self._row_prefixes.clear()
         self._row_sizes.clear()
 
-        with self._update_scope():
-            self.clear(columns=not self._columns_created)
-            if not self._columns_created:
-                self.add_column("Files", key="name")
-                self.add_column("Length", key="length", width=length_width)
-                self.add_column("Modified", key="mtime", width=17)
-                self._columns_created = True
-            else:
-                try:
-                    self.columns["length"].width = length_width
-                except Exception:
-                    pass
-            for key, label, prefix, size, mtime, kind_item in rows:
-                self.add_row(
-                    label,
-                    format_size(size, self._human_sizes),
-                    format_datetime(mtime),
-                    key=key,
-                )
-                self._row_prefixes[key] = prefix
-                self._row_sizes[key] = size
-                self._row_keys[key] = kind_item
-
-        if self.row_count == 0:
-            return
-
-        # Compute cursor target and viewport offset from pre-rebuild state.
         self._index_of = {rows[i][0]: i for i in range(len(rows))}
         if prev_key is not None and prev_key in self._index_of:
             target = self._index_of[prev_key]
@@ -190,17 +157,7 @@ class FileTreeView(DataTable):
         viewport_offset = max(0, prev_row - prev_scroll)
 
         with self._update_scope():
-            self.clear(columns=not self._columns_created)
-            if not self._columns_created:
-                self.add_column("Files", key="name")
-                self.add_column("Length", key="length", width=length_width)
-                self.add_column("Modified", key="mtime", width=17)
-                self._columns_created = True
-            else:
-                try:
-                    self.columns["length"].width = length_width
-                except Exception:
-                    pass
+            self._init_columns()
             for key, label, prefix, size, mtime, kind_item in rows:
                 self.add_row(
                     label,
@@ -212,26 +169,14 @@ class FileTreeView(DataTable):
                 self._row_sizes[key] = size
                 self._row_keys[key] = kind_item
 
-            # Restore cursor and scroll synchronously inside the batch so the
-            # single render reflects the final state (no flicker to row 0).
             if self.row_count > 0:
                 clamped = min(target, self.row_count - 1)
+                max_scroll = max(0, self.virtual_size.height - self.size.height)
                 try:
                     self.move_cursor(row=clamped, column=0, animate=False, scroll=False)
+                    self.scroll_to(y=min(max(0, clamped - viewport_offset), max_scroll), animate=False)
                 except Exception:
                     pass
-                try:
-                    self.scroll_to(y=max(0, clamped - viewport_offset), animate=False)
-                except Exception:
-                    pass
-
-        if self.row_count == 0:
-            return
-
-        # Safety net: if the synchronous scroll_to clamped against a stale
-        # virtual_size, correct it after the layout pass.
-        self._pending_scroll = (target, viewport_offset)
-        self.call_after_refresh(self._apply_scroll)
 
     def refresh_markers(self, engine: SiftEngine) -> None:
         for key, (kind, item) in self._row_keys.items():
@@ -252,16 +197,8 @@ class FileTreeView(DataTable):
                 text.append(f" {item.name or str(item)}/", style=style)
                 self.update_cell(key, "name", text)
 
-    def set_human_sizes(self, human: bool) -> None:
-        if human == self._human_sizes:
-            return
-        self._human_sizes = human
-        try:
-            self.columns["length"].width = 15 if not human else 9
-        except Exception:
-            pass
-        for key, size in self._row_sizes.items():
-            self.update_cell(key, "length", format_size(size, human))
+    def _iter_length_cells(self) -> Iterable[tuple[str, int]]:
+        return self._row_sizes.items()
 
     def current_key(self) -> str | None:
         return self._current_key()
@@ -357,35 +294,19 @@ class FileTreeView(DataTable):
         elif kind == "file":
             self.post_message(FileToggleRequested(item))
 
-    def on_data_table_row_highlighted(self, event: DataTable.RowHighlighted) -> None:
-        if event.data_table is not self:
-            return
-        self.post_message(CurrentFileChanged(self.current_file()))
-
     def on_data_table_header_selected(self, event: DataTable.HeaderSelected) -> None:
         if event.data_table is not self:
             return
         column_key = str(event.column_key.value) if event.column_key else ""
-        if column_key not in {"name", "length", "mtime"}:
-            return
-        if column_key == self._sort_column:
-            self._sort_reverse = not self._sort_reverse
-        else:
-            self._sort_column = column_key
-            self._sort_reverse = column_key in {"length", "mtime"}
-        if self._engine is not None:
+        res = self._handle_sort_header(
+            column_key,
+            {"name", "length", "mtime"},
+            {"length", "mtime"},
+        )
+        if res is not None and self._engine is not None:
             self.rebuild(self._engine)
 
     # --- private ---
-
-    def _current_key(self) -> str | None:
-        if self.row_count == 0:
-            return None
-        try:
-            rk, _ = self.coordinate_to_cell_key(self.cursor_coordinate)
-        except Exception:
-            return None
-        return getattr(rk, "value", str(rk))
 
     def _update_scope(self) -> ContextManager:
         """Batch UI refreshes when available; fall back to no-op."""
@@ -393,17 +314,3 @@ class FileTreeView(DataTable):
             return self.app.batch_update()
         except (AttributeError, RuntimeError):
             return nullcontext()
-
-    ## new version
-    def _apply_scroll(self) -> None:
-        pending = getattr(self, "_pending_scroll", None)
-        self._pending_scroll = None
-        if pending is None:
-            return
-        target, viewport_offset = pending
-        max_scroll = max(0, self.virtual_size.height - self.size.height)
-        desired = min(max(0, target - viewport_offset), max_scroll)
-        try:
-            self.scroll_to(y=desired, animate=False)
-        except Exception:
-            pass

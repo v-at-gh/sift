@@ -35,6 +35,7 @@ from .widgets import (
     ExtensionsPane,
     FileTableView,
     FileTreeView,
+    FileView,
     LogErrorCountChanged,
     LogPane,
     PreviewPane,
@@ -60,6 +61,7 @@ class SiftApp(ScanMixin, ActionsMixin, EventLogicMixin, DumpMixin, App[None]):
             )
         self._roots = roots or []
         self.engine: SiftEngine | None = None
+        self.file_views: list[FileView] = []
         self._human_sizes = False
         self._dirty_views: set[str] = set()
 
@@ -89,9 +91,13 @@ class SiftApp(ScanMixin, ActionsMixin, EventLogicMixin, DumpMixin, App[None]):
             yield ExtensionsPane(id="extensions-pane")
             with TabbedContent(initial="tree-tab", id="views"):
                 with TabPane("Tree", id="tree-tab"):
-                    yield FileTreeView(id="file-tree")
+                    tree = FileTreeView(id="file-tree")
+                    self.file_views.append(tree)
+                    yield tree
                 with TabPane("Table", id="table-tab"):
-                    yield FileTableView(id="file-table")
+                    table = FileTableView(id="file-table")
+                    self.file_views.append(table)
+                    yield table
                 with TabPane("Preview", id="preview-tab"):
                     yield PreviewPane(id="preview-view")
                 with TabPane("Log", id="log-tab"):
@@ -154,7 +160,9 @@ class SiftApp(ScanMixin, ActionsMixin, EventLogicMixin, DumpMixin, App[None]):
     def on_file_table_view_sort_changed(self, msg: FileTableView.SortChanged) -> None:
         if self.engine is None:
             return
-        self.query_one(FileTableView).rebuild(self.engine)
+        table = next((v for v in self.file_views if v.id == "file-table"), None)
+        if table:
+            table.rebuild(self.engine)
         order = "↓" if msg.reverse else "↑"
         self.notify(f"Sort: {msg.column} {order}", timeout=2)
 
