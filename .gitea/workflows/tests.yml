@@ -1,0 +1,46 @@
+name: Tests
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  test:
+    name: Python ${{ matrix.python-version }}
+    runs-on: ubuntu-26.04
+    timeout-minutes: 15
+    container:
+      image: docker.gitea.com/runner-images:ubuntu-26.04
+      volumes:
+        - know-ci-uv-cache:/root/.cache/uv
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.11", "3.12", "3.13", "3.14"]
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+          cache-local-path: /root/.cache/uv
+          prune-cache: false
+          cache-dependency-glob: |
+            **/pyproject.toml
+            **/uv.lock
+          python-version: ${{ matrix.python-version }}
+
+      - name: Check lockfile is up to date
+        run: uv lock --check
+
+      - name: Install dependencies
+        run: uv sync --locked --all-groups --extra kotlin
+        timeout-minutes: 10
+
+      - name: Run pytest
+        run: uv run --locked pytest
+        timeout-minutes: 10
+        env:
+          PYTHONUNBUFFERED: "1"
