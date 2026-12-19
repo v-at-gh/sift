@@ -9,6 +9,7 @@ from pathlib import Path
 from .core import SourceFile
 from .core.transforms import TRANSFORM_OPERATIONS, supported_transform_operations
 from .filters import SelectionModel
+from .logging_utils import log_phase
 
 logger = logging.getLogger(__name__)
 
@@ -127,36 +128,49 @@ class SelectionMixin:
             cache = {}
             self._transform_support_cache = cache
 
-        for f in files_list:
-            if engine.selection.is_selected(f) != selected:
-                changed_files.append(f)
-                if have_stats:
-                    self._selection_stats.update_single(f, selected, cache)
-                if have_dir_counts:
-                    parent = f.path.parent
-                    key = (parent, f.root)
-                    by_dir[key] = by_dir.get(key, 0) + 1
+        cache_hits = 0
+        cache_misses = 0
+
+        with log_phase("set_files_selected.filter_stats", logger, {"n_files": len(files_list)}):
+            for f in files_list:
+                if engine.selection.is_selected(f) != selected:
+                    changed_files.append(f)
+                    if have_stats:
+                        ops = cache.get(f.identity)
+                        if ops is None:
+                            cache_misses += 1
+                        else:
+                            cache_hits += 1
+                        self._selection_stats.update_single(f, selected, cache)
+                    if have_dir_counts:
+                        parent = f.path.parent
+                        key = (parent, f.root)
+                        by_dir[key] = by_dir.get(key, 0) + 1
+
+        logger.debug("set_files_selected cache stats: hits=%d misses=%d", cache_hits, cache_misses)
 
         if not changed_files:
             return
 
-        engine.selection.set_files_selected(changed_files, selected)
+        with log_phase("set_files_selected.selection_mutate", logger, {"changed": len(changed_files)}):
+            engine.selection.set_files_selected(changed_files, selected)
 
         if have_dir_counts:
-            deltas: dict[Path, int] = {}
-            for (parent, root), count in by_dir.items():
-                delta = count * delta_val
-                current = parent
-                while True:
-                    deltas[current] = deltas.get(current, 0) + delta
-                    if current == root or current.parent == current:
-                        break
-                    current = current.parent
+            with log_phase("set_files_selected.dir_counts_apply", logger, {"unique_parents": len(by_dir)}):
+                deltas: dict[Path, int] = {}
+                for (parent, root), count in by_dir.items():
+                    delta = count * delta_val
+                    current = parent
+                    while True:
+                        deltas[current] = deltas.get(current, 0) + delta
+                        if current == root or current.parent == current:
+                            break
+                        current = current.parent
 
-            for current, net_delta in deltas.items():
-                if current in self._dir_counts:
-                    tot, sel = self._dir_counts[current]
-                    self._dir_counts[current] = (tot, sel + net_delta)
+                for current, net_delta in deltas.items():
+                    if current in self._dir_counts:
+                        tot, sel = self._dir_counts[current]
+                        self._dir_counts[current] = (tot, sel + net_delta)
         else:
             self._invalidate_selection_counts()
         logger.debug("set_files_selected n=%d -> selected=%s", len(files_list), selected)
