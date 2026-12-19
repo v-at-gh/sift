@@ -129,3 +129,13 @@ async def test_dir_counts_recomputed_once_per_refresh(engine: SiftEngine) -> Non
 
         # Assert _rebuild_dir_counts was called exactly once despite multiple directory rows in tree
         assert rebuild_count == 1
+
+
+async def test_update_scope_respects_disable_env(engine: SiftEngine, monkeypatch: pytest.MonkeyPatch) -> None:
+    app = SiftApp(roots=[engine.roots[0]])
+    async with app.run_test(size=(120, 40)) as pilot:
+        await pilot.pause()
+        tree_view = app.query_one(FileTreeView)
+        monkeypatch.setenv("SIFT_DISABLE_BATCH", "1")
+        ctx = tree_view._update_scope()
+        assert ctx.__enter__() is None

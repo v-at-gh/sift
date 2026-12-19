@@ -58,9 +58,10 @@ Both `FileTreeView` and `FileTableView` inherit from `SiftDataTableView` (`src/s
 2. In `SiftApp.compose()`, instantiate the view and append it to `self.file_views` (the view registry).
 3. The app automatically manages scans, view invalidation, marker refreshes, sizing, and tab switching via the registry without hardcoding view class names.
 
-## Debug Logging
+## Debug Logging & CLI Flag
 
-Set the environment variable `SIFT_DEBUG=1` to enable file-based debug logging.
+Use the `--debug` flag (`sift-tui --debug`) or set environment variable `SIFT_DEBUG=1` to enable file-based debug logging.
 - **Log Path**: Defaults to `~/.cache/sift/sift-debug.log` (honoring `XDG_CACHE_HOME`). Override with `SIFT_DEBUG_LOG=<path>`.
 - **Output**: File-based only (`RotatingFileHandler` with per-emit flushing). No console/stream output is ever used, ensuring the TUI screen buffer remains pristine.
 - **Performance**: Near-zero overhead when disabled (guarded by `logger.isEnabledFor(logging.DEBUG)`).
+- **Advanced / Test-only**: Set `SIFT_DISABLE_BATCH=1` to disable widget update batching (`_update_scope`) for A/B performance testing.

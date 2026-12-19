@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import os
 from pathlib import Path
 
 from ..config import apply_scan_cli_overrides, load_config
@@ -42,13 +43,20 @@ def build_parser() -> argparse.ArgumentParser:
         metavar="GLOB[,GLOB...]",
         help="exclude matching directories (repeatable; replaces config/preset excludes)",
     )
+    parser.add_argument(
+        "--debug",
+        action="store_true",
+        help="enable file-based debug logging (logs to ~/.cache/sift/sift-debug.log or SIFT_DEBUG_LOG)",
+    )
     return parser
 
 
 def main(argv: list[str] | None = None) -> int:
-    setup_debug_logging()
     parser = build_parser()
     args = parser.parse_args(argv)
+    if args.debug:
+        os.environ["SIFT_DEBUG"] = "1"
+    setup_debug_logging()
     try:
         roots = validate_roots(args.directories) if args.directories else None
     except ValueError as exc:

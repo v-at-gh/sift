@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Iterable
 from contextlib import nullcontext
+import os
 from pathlib import Path
 from typing import ContextManager, Protocol, runtime_checkable
 
@@ -151,6 +152,8 @@ class SiftDataTableView(DataTable):
 
     def _update_scope(self) -> ContextManager:
         """Batch UI refreshes when available; fall back to no-op."""
+        if os.environ.get("SIFT_DISABLE_BATCH", "").strip().lower() in {"1", "true", "yes", "on"}:
+            return nullcontext()
         try:
             return self.app.batch_update()
         except (AttributeError, RuntimeError):
