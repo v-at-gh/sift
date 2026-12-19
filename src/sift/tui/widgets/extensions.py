@@ -175,6 +175,8 @@ class ExtensionsPane(Vertical):
 
 def _counts_by_ext(engine: SiftEngine) -> dict[str, tuple[int, int]]:
     """(total_visible, selected_visible) per extension."""
+    if hasattr(engine, "selection_stats"):
+        return engine.selection_stats().ext_counts()
     result: dict[str, tuple[int, int]] = {}
     for f in engine.visible_files():
         total, sel = result.get(f.extension, (0, 0))

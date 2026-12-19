@@ -115,7 +115,7 @@ class EventLogicMixin:
             return
         d = len(self.engine.files)
         v = len(self.engine.visible_files())
-        s = len(self.engine.selected_files())
+        s = self.engine.selection_stats().total_selected if hasattr(self.engine, "selection_stats") else len(self.engine.selected_files())
         expr = self.query_one("#selection-filter", Input).value
         matches = self.engine.count_selection_matches(expr) if expr else "—"
         visible_label = f"{v}"

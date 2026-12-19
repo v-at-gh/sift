@@ -78,11 +78,12 @@ def test_dir_counts_lazy_build_still_works(engine: SiftEngine) -> None:
 
 def test_transform_support_cache_by_extension(engine: SiftEngine) -> None:
     engine.apply_selection("replace", "*.py")
-    # First call computes and populates cache
-    support1 = engine.transform_support()
-    assert hasattr(engine, "_transform_support_cache")
-    assert len(engine._transform_support_cache) > 0
+    stats = engine.selection_stats()
+    assert stats is not None
+    support1 = stats.transform_counts_dict()
+    assert support1["remove_comments"][0] > 0
 
-    # Second call uses cache
     support2 = engine.transform_support()
-    assert support1 == support2
+    for op, (cnt, tot) in support1.items():
+        assert support2[op].count == cnt
+        assert support2[op].total == tot

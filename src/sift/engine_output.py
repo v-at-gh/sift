@@ -65,6 +65,8 @@ class OutputMixin:
 
 def transform_support_counts(engine: SiftEngine) -> dict[str, tuple[int, int]]:
     """Return each transform's supported-file count and selection total."""
+    if hasattr(engine, "selection_stats"):
+        return engine.selection_stats().transform_counts_dict()
     from .core.transforms import TRANSFORM_OPERATIONS, supported_transform_operations
 
     selected = engine.selected_files() if engine.selection else []

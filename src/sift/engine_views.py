@@ -7,6 +7,7 @@ import logging
 import time
 
 from .core import SourceFile
+from .engine_selection import SelectionStats
 
 logger = logging.getLogger("sift.engine")
 
@@ -21,6 +22,7 @@ class ViewMixin:
         self._dir_children = None
         self._dir_mtimes = None
         self._dir_ctimes = None
+        self._selection_stats = None
 
     def _rebuild_view_caches(self) -> None:
         visible = [f for f in self.files if self.view.is_visible(f)]
@@ -55,8 +57,14 @@ class ViewMixin:
             if directory.parent != directory:
                 dir_children.setdefault(directory.parent, set()).add(directory)
         self._dir_children = dir_children
+        self._selection_stats = SelectionStats(visible, self.selection, getattr(self, "_transform_support_cache", None))
 
         self._rebuild_dir_counts()
+
+    def selection_stats(self) -> SelectionStats:
+        if getattr(self, "_selection_stats", None) is None:
+            self.visible_files()
+        return self._selection_stats
 
     def _rebuild_dir_counts(self) -> None:
         """Recompute visible per-directory (total, selected) counts."""

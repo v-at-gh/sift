@@ -158,7 +158,8 @@ class SiftApp(ScanMixin, ActionsMixin, EventLogicMixin, DumpMixin, App[None]):
             if not files:
                 return
             with log_phase("all_selected_check", logger, {"count": len(files)}):
-                all_selected = all(self.engine.selection.is_selected(f) for f in files)
+                total, selected = self.engine.dir_counts(msg.directory)
+                all_selected = total > 0 and selected == total
             with log_phase("set_files_selected", logger, {"count": len(files)}):
                 self.engine.set_files_selected(files, not all_selected)
             with log_phase("refresh_selection_labels_dispatch", logger):
