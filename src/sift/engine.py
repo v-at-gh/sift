@@ -70,6 +70,7 @@ class SiftEngine(ScanMixin, ViewMixin, SelectionMixin, OutputMixin):
         self._dir_children: dict[Path, set[Path]] | None = None
         self._dir_mtimes: dict[Path, int] | None = None
         self._dir_ctimes: dict[Path, int] | None = None
+        self._transform_support_cache: dict[str, frozenset[str]] = {}
 
     def _require_scan(self, operation: str) -> SiftEngine:
         if self.view is None or self.selection is None:
