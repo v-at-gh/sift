@@ -5,7 +5,7 @@ from __future__ import annotations
 import fnmatch
 import os
 import stat as _stat
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Iterable
 
@@ -43,14 +43,12 @@ class SourceFile:
     size: int = 0
     mtime_ns: int = 0
     ctime_ns: int = 0
+    extension: str = field(init=False)
+    identity: str = field(init=False)
 
-    @property
-    def extension(self) -> str:
-        return self.path.suffix.lower()
-
-    @property
-    def identity(self) -> str:
-        return os.path.abspath(self.path)
+    def __post_init__(self) -> None:
+        object.__setattr__(self, "extension", self.path.suffix.lower())
+        object.__setattr__(self, "identity", os.path.abspath(self.path))
 
 
 def validate_roots(raw_roots: Iterable[str | Path]) -> list[Path]:
