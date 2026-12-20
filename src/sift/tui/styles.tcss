@@ -60,6 +60,11 @@ Screen {
 	height: 1fr;
 }
 
+#views > TabbedContent {
+	width: 1fr;
+	height: 1fr;
+}
+
 #file-tree,
 #file-table {
 	height: 1fr;

@@ -2,11 +2,9 @@ from __future__ import annotations
 
 from pathlib import Path
 import pytest
-from textual.widgets import TabbedContent
-
 from sift.engine import ScanOptions, SiftEngine
 from sift.tui import SiftApp
-from sift.tui.widgets import FileTableView, FileTreeView
+from sift.tui.widgets import FileTableView, FileTreeView, ViewHost
 
 
 @pytest.fixture
@@ -44,7 +42,7 @@ async def test_refresh_only_active_view(engine: SiftEngine) -> None:
         table_view.refresh_markers = spy_table_rm
 
         # Tree tab is active initially
-        assert app.query_one("#views", TabbedContent).active == "tree-tab"
+        assert app.query_one(ViewHost).current_active_view() == tree_view
 
         # Toggle current file
         tree_view.move_cursor(row=0, column=0)
@@ -56,7 +54,7 @@ async def test_refresh_only_active_view(engine: SiftEngine) -> None:
         assert table_refr_count == 0
 
         # Now switch to table tab
-        app.query_one("#views", TabbedContent).active = "table-tab"
+        app.query_one(ViewHost).set_active_view(table_view)
         await pilot.pause()
 
         # Table should now reflect selection and rebuild via _handle_tab_activated

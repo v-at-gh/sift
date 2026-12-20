@@ -1,8 +1,8 @@
 import pytest
 from pathlib import Path
-from textual.widgets import Input, Label, TabbedContent
+from textual.widgets import Input, Label
 from sift.tui import SiftApp
-from sift.tui.widgets import PreviewPane
+from sift.tui.widgets import PreviewPane, ViewHost
 
 
 @pytest.mark.asyncio
@@ -62,7 +62,7 @@ async def test_preview_from_each_tab(
         for _ in range(20):
             await pilot.pause(0.05)
 
-        tabs = app.query_one("#views", TabbedContent)
+        view_host = app.query_one(ViewHost)
         preview = app.query_one(PreviewPane)
 
         # From tree tab
@@ -74,9 +74,9 @@ async def test_preview_from_each_tab(
         await pilot.pause()
         await pilot.press("o")
         await pilot.pause()
-        assert tabs.active == "preview-tab"
+        assert view_host.current_active_view() == preview
         # If child is a file, preview has content; if dir, target is None but no crash
-        assert tabs.active == "preview-tab"
+        assert view_host.current_active_view() == preview
 
         # Back to tree, then table
         await pilot.press("1")
@@ -85,7 +85,7 @@ async def test_preview_from_each_tab(
         await pilot.pause()
         await pilot.press("o")
         await pilot.pause()
-        assert tabs.active == "preview-tab"
+        assert view_host.current_active_view() == preview
         assert preview.target is not None  # cursor is on a file in table
 
 

@@ -4,8 +4,6 @@ from pathlib import Path
 
 import pytest
 from textual.app import App, ComposeResult
-from textual.widgets import TabbedContent
-
 from sift.engine import ScanOptions, SiftEngine
 from sift.tui import SiftApp
 from sift.tui.messages import (
@@ -13,7 +11,7 @@ from sift.tui.messages import (
     DirectoryToggleRequested,
     FileToggleRequested,
 )
-from sift.tui.widgets import FileTreeView
+from sift.tui.widgets import FileTreeView, ViewHost
 
 
 class _Host(App):
@@ -197,7 +195,7 @@ async def test_preview_from_each_tab(
         for _ in range(20):
             await pilot.pause(0.05)
 
-        tabs = app.query_one("#views", TabbedContent)
+        view_host = app.query_one(ViewHost)
 
         # Tree tab: expand root, then move to a file (a.py is first child)
         await pilot.press("1")
@@ -208,7 +206,7 @@ async def test_preview_from_each_tab(
         await pilot.pause()
         await pilot.press("o")
         await pilot.pause()
-        assert tabs.active == "preview-tab"
+        assert view_host.current_active_view() == app.query_one(PreviewPane)
         assert app.query_one(PreviewPane).target is not None
         await pilot.press("o")  # back to tree
         await pilot.pause()
@@ -218,7 +216,7 @@ async def test_preview_from_each_tab(
         await pilot.pause()
         await pilot.press("o")
         await pilot.pause()
-        assert tabs.active == "preview-tab"
+        assert view_host.current_active_view() == app.query_one(PreviewPane)
         assert app.query_one(PreviewPane).target is not None
 
 

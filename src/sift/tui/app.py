@@ -39,6 +39,8 @@ from .widgets import (
     LogErrorCountChanged,
     LogPane,
     PreviewPane,
+    TabbedViewHost,
+    ViewHost,
 )
 import logging
 from sift.logging_utils import log_phase
@@ -95,19 +97,22 @@ class SiftApp(ScanMixin, ActionsMixin, EventLogicMixin, DumpMixin, App[None]):
 
         with Horizontal(id="main-area"):
             yield ExtensionsPane(id="extensions-pane")
-            with TabbedContent(initial="tree-tab", id="views"):
-                with TabPane("Tree", id="tree-tab"):
-                    tree = FileTreeView(id="file-tree")
-                    self.file_views.append(tree)
-                    yield tree
-                with TabPane("Table", id="table-tab"):
-                    table = FileTableView(id="file-table")
-                    self.file_views.append(table)
-                    yield table
-                with TabPane("Preview", id="preview-tab"):
-                    yield PreviewPane(id="preview-view")
-                with TabPane("Log", id="log-tab"):
-                    yield LogPane(id="log-view")
+            tree = FileTreeView(id="file-tree")
+            table = FileTableView(id="file-table")
+            preview = PreviewPane(id="preview-view")
+            log = LogPane(id="log-view")
+            self.file_views.append(tree)
+            self.file_views.append(table)
+            yield TabbedViewHost(
+                initial="tree-tab",
+                view_specs=[
+                    ("tree-tab", "Tree", tree),
+                    ("table-tab", "Table", table),
+                    ("preview-tab", "Preview", preview),
+                    ("log-tab", "Log", log),
+                ],
+                id="views",
+            )
             yield ActionsPane(id="actions-pane")
 
         yield Static("", id="status")
@@ -135,9 +140,9 @@ class SiftApp(ScanMixin, ActionsMixin, EventLogicMixin, DumpMixin, App[None]):
 
     # --- tab / input events ---
 
-    @on(TabbedContent.TabActivated)
-    def on_tab_activated(self, event: TabbedContent.TabActivated) -> None:
-        self._handle_tab_activated(event)
+    @on(ViewHost.ViewActivated)
+    def on_view_activated(self, event: ViewHost.ViewActivated) -> None:
+        self._handle_view_activated(event)
 
     @on(Input.Submitted)
     def on_filter_submitted(self, event: Input.Submitted) -> None:

@@ -2,12 +2,13 @@
 
 from __future__ import annotations
 
-from textual.widgets import Input, Label, Static, TabbedContent
+from textual.widgets import Input, Label, Static
 
 from .widgets import (
     ActionsPane,
     ExtensionsPane,
     PreviewPane,
+    ViewHost,
 )
 from .widgets.file_table import MAX_TABLE_ROWS
 import logging
@@ -23,13 +24,12 @@ class EventLogicMixin:
     def _refresh_selection_labels(self) -> None:
         if self.engine is None:
             return
-        tabs = self.query_one("#views", TabbedContent)
-        active = tabs.active
+        view_host = self.query_one(ViewHost)
+        active_view = view_host.current_active_view()
         with log_phase("refresh_selection_labels", logger):
             for view in self.file_views:
                 key = view.id.removeprefix("file-")
-                tab_id = f"{key}-tab"
-                if tab_id == active:
+                if view == active_view:
                     with log_phase(f"view.refresh_markers({key})", logger):
                         view.refresh_markers(self.engine)
                 else:
@@ -48,22 +48,21 @@ class EventLogicMixin:
     def _rebuild_active_view(self) -> None:
         if self.engine is None:
             return
-        tabs = self.query_one("#views", TabbedContent)
+        view_host = self.query_one(ViewHost)
+        active_view = view_host.current_active_view()
         for view in self.file_views:
             key = view.id.removeprefix("file-")
-            tab_id = f"{key}-tab"
-            if tabs.active == tab_id and key in self._dirty_views:
+            if view == active_view and key in self._dirty_views:
                 view.rebuild(self.engine)
                 self._dirty_views.discard(key)
 
-    def _handle_tab_activated(self, event: TabbedContent.TabActivated) -> None:
-        if event.tabbed_content.id != "views" or self.engine is None:
+    def _handle_view_activated(self, event: ViewHost.ViewActivated) -> None:
+        if self.engine is None:
             return
-        tab_id = event.tab.id if event.tab else ""
-        for view in self.file_views:
+        view = event.view
+        if view and view.id:
             key = view.id.removeprefix("file-")
-            expected_tab_id = f"{key}-tab"
-            if tab_id == expected_tab_id and key in self._dirty_views:
+            if key in self._dirty_views:
                 view.rebuild(self.engine)
                 self._dirty_views.discard(key)
         self.call_after_refresh(self._focus_active_view)
