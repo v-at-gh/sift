@@ -44,7 +44,7 @@ from .widgets import (
     ViewHost,
 )
 import logging
-from sift.logging_utils import log_phase
+from sift.logging_utils import TRACE, log_phase
 
 logger = logging.getLogger("sift.tui")
 
@@ -176,8 +176,16 @@ class SiftApp(ScanMixin, ActionsMixin, EventLogicMixin, DumpMixin, App[None]):
                 self._refresh_selection_labels()
 
     def on_current_file_changed(self, msg: CurrentFileChanged) -> None:
-        self.query_one(PreviewPane).load(msg.source_file)
-        self._update_summary()
+        f = msg.source_file
+        rel_path = (
+            self.engine.get_display_path(f)
+            if self.engine is not None and f is not None
+            else (f.relative_path if f is not None else "")
+        )
+        size = f.size if f is not None else 0
+        with log_phase("current_file_changed", logger, {"path": rel_path, "size": size}, level=TRACE):
+            self.query_one(PreviewPane).load(msg.source_file)
+            self._update_summary()
 
     def on_file_table_view_sort_changed(self, msg: FileTableView.SortChanged) -> None:
         if self.engine is None:

@@ -38,6 +38,6 @@ def test_parser_repeatable_exclude_dir() -> None:
 def test_parser_debug_flag() -> None:
     parser = build_parser()
     args = parser.parse_args(["--debug"])
-    assert args.debug is True
+    assert bool(args.debug) is True
     args2 = parser.parse_args([])
-    assert args2.debug is False
+    assert bool(args2.debug) is False

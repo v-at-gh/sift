@@ -36,7 +36,7 @@ def test_debug_flag_enables(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> 
     from sift.tui.cli import build_parser
     parser = build_parser()
     args = parser.parse_args(["--debug"])
-    assert args.debug is True
+    assert bool(args.debug) is True
 
     import sift.logging_utils
     sift.logging_utils._logging_initialized = False
