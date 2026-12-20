@@ -2,15 +2,19 @@
 
 from __future__ import annotations
 
+from dataclasses import asdict
 from pathlib import Path
+from typing import Any
 
+import tomlkit
 from textual import on
 from textual.app import ComposeResult
 from textual.binding import Binding
 from textual.containers import Horizontal, Vertical
 from textual.screen import ModalScreen
-from textual.widgets import Button, Input, Label
+from textual.widgets import Button, Input, Label, TextArea
 
+from ...config import load_config, SiftConfig, _user_config_path, _find_project_config, save_view_columns
 from ...engine import SiftEngine
 from ..widgets.base import FileView
 
@@ -215,7 +219,18 @@ class SettingsModalScreen(ModalScreen[bool]):
         column_key = getattr(btn, "column_key", None)
 
         if action_type == "apply":
-            self.dismiss(True)
+            views_dict = {}
+            for view in self.file_views:
+                if view.id:
+                    view_key = view.id.removeprefix("file-")
+                    cols = [key for _, key, _ in view.columns_spec]
+                    views_dict[view_key] = cols
+            try:
+                written_path = save_view_columns(views_dict)
+                self.app.notify(f"Settings saved to {written_path}", timeout=3)
+                self.dismiss(True)
+            except Exception as exc:
+                self.app.notify(f"Failed to save settings: {exc}", severity="error", timeout=5)
         elif action_type == "cancel":
             self.action_cancel()
         elif action_type == "reset":
@@ -261,3 +276,97 @@ class SettingsModalScreen(ModalScreen[bool]):
                 view.set_columns(self._snapshots[view.id])
                 view.rebuild(self.engine)
         self.dismiss(False)
+
+
+def _format_effective_config(cfg: SiftConfig) -> str:
+    """Format SiftConfig dataclass into TOML string using tomlkit, omitting None values."""
+    def _clean(val: Any) -> Any:
+        if isinstance(val, Path):
+            return str(val)
+        if isinstance(val, dict):
+            return {k: _clean(v) for k, v in val.items() if v is not None}
+        if isinstance(val, list):
+            return [_clean(v) for v in val if v is not None]
+        return val
+
+    d = _clean(asdict(cfg))
+    doc = tomlkit.document()
+    for k, v in d.items():
+        if v is not None and (not isinstance(v, (dict, list)) or len(v) > 0):
+            doc[k] = v
+    return tomlkit.dumps(doc)
+
+
+class ConfigViewerModalScreen(ModalScreen[None]):
+    """Modal screen for viewing effective configuration (read-only)."""
+
+    BINDINGS = [
+        ("escape", "close", "Close"),
+        ("ctrl+c", "close", "Close"),
+    ]
+
+    CSS = """
+    ConfigViewerModalScreen { align: center middle; background: $background 65%; }
+    #config-viewer-dialog {
+        width: 78; max-width: 90%;
+        height: 85%;
+        max-height: 85%;
+        border: round $primary;
+        background: $surface;
+        padding: 1 2;
+        layout: vertical;
+    }
+    #config-viewer-info {
+        height: auto;
+        margin-bottom: 1;
+        color: $text-muted;
+    }
+    #config-viewer-container {
+        height: 1fr;
+        border: solid $panel;
+        background: $surface-darken-1;
+    }
+    #config-viewer-buttons {
+        height: 3;
+        margin-top: 1;
+        align: right middle;
+    }
+    """
+
+    def __init__(self) -> None:
+        super().__init__()
+
+    def compose(self) -> ComposeResult:
+        cfg = load_config()
+        user_path = _user_config_path()
+        proj_path = _find_project_config(Path.cwd().resolve())
+
+        info_lines = []
+        if user_path.is_file():
+            info_lines.append(f"User config: {user_path} (exists)")
+        else:
+            info_lines.append(f"User config: {user_path} (not found)")
+
+        if proj_path is not None:
+            info_lines.append(f"Project config: {proj_path} (exists)")
+        else:
+            info_lines.append("Project config: none found (using defaults/user)")
+
+        info_text = "\n".join(info_lines)
+        formatted_toml = _format_effective_config(cfg)
+
+        with Vertical(id="config-viewer-dialog"):
+            yield Label("Effective Configuration", classes="view-heading")
+            yield Label(info_text, id="config-viewer-info")
+            with Vertical(id="config-viewer-container"):
+                yield TextArea(formatted_toml, id="config-text-area", read_only=True, show_line_numbers=True)
+            with Horizontal(id="config-viewer-buttons"):
+                yield Button("Close", variant="primary", id="config-close")
+
+    @on(Button.Pressed)
+    def on_button_pressed(self, event: Button.Pressed) -> None:
+        if event.button.id == "config-close":
+            self.dismiss(None)
+
+    def action_close(self) -> None:
+        self.dismiss(None)

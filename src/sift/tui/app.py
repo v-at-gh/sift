@@ -64,6 +64,7 @@ class SiftApp(ScanMixin, ActionsMixin, EventLogicMixin, DumpMixin, App[None]):
                 b.key, b.action, b.description or "", show=b.show, priority=b.priority
             )
         self._bindings.bind("ctrl+,", "open_settings", "Settings", show=True)
+        self._bindings.bind("ctrl+shift+,", "open_config_viewer", "Config", show=True)
         self._roots = roots or []
         self.engine: SiftEngine | None = None
         self.file_views: list[FileView] = []

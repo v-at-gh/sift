@@ -189,3 +189,41 @@ async def test_buttons_visible_at_minimum_size(engine: SiftEngine, sample_tree: 
 
         assert apply_btn.region.bottom <= screen_height
         assert cancel_btn.region.bottom <= screen_height
+
+
+async def test_settings_apply_persists(engine: SiftEngine, sample_tree: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / "config"))
+    app = SiftApp([sample_tree])
+    async with app.run_test() as pilot:
+        for _ in range(20):
+            await pilot.pause(0.05)
+
+        screen = SettingsModalScreen(app.file_views, app.engine)
+        app.push_screen(screen)
+        await pilot.pause()
+
+        apply_btn = screen.query_one("#settings-apply", Button)
+        await pilot.click(apply_btn)
+        await pilot.pause()
+
+        user_config = tmp_path / "config" / "sift" / "siftrc.toml"
+        assert user_config.is_file()
+
+
+async def test_settings_cancel_does_not_persist(engine: SiftEngine, sample_tree: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / "config"))
+    app = SiftApp([sample_tree])
+    async with app.run_test() as pilot:
+        for _ in range(20):
+            await pilot.pause(0.05)
+
+        screen = SettingsModalScreen(app.file_views, app.engine)
+        app.push_screen(screen)
+        await pilot.pause()
+
+        screen.action_cancel()
+        await pilot.pause()
+
+        user_config = tmp_path / "config" / "sift" / "siftrc.toml"
+        assert not user_config.is_file()
+

@@ -4,7 +4,10 @@ version = "0.0.1"
 description = "SIFT's Interactive File Trawler: select, transform, and assemble source files"
 readme = "README.md"
 requires-python = ">=3.11"
-dependencies = ["textual>=8.2.8"]
+dependencies = [
+    "textual>=8.2.8",
+    "tomlkit>=0.15.3",
+]
 
 [project.optional-dependencies]
 kotlin = ["tree-sitter-kotlin[core]==1.1.0"]

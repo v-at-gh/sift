@@ -167,6 +167,12 @@ class ActionsMixin:
             return
         self.push_screen(SettingsModalScreen(self.file_views, self.engine))
 
+    def action_open_config_viewer(self) -> None:
+        if isinstance(self.focused, Input):
+            return
+        from .screens.dialogs import ConfigViewerModalScreen
+        self.push_screen(ConfigViewerModalScreen())
+
     def action_toggle_preview_wrap(self) -> None:
         if isinstance(self.focused, Input):
             return

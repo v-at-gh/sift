@@ -78,6 +78,7 @@ This table names the test files that exercise each implementation area.
 | `tui/format.py` | `tui/test_tui_format.py` | Selection circles/styles, date formatting, and size formatting. |
 | `tui/widgets/log_pane.py` | `tui/test_tui_log_pane.py` | Widget/file logging, error count, and handler behavior. |
 | `tui/widgets/preview.py` | `tui/test_tui_preview.py` | File loading, binary/size messages, target changes, and wrapping. |
+| Configurable columns & settings modal | `tui/test_tui_settings_and_columns.py` | Interactive column reordering, toggling, TOML persistence (`save_view_columns`), and cancel/apply behavior. |
 | App integration | `tui/test_tui_smoke.py` | App startup, tabs, preview flow, CLI filter use, and preview wrapping. |
 
 ## Adding a test

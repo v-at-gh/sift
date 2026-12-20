@@ -6,6 +6,9 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
+import tomlkit
+from tomlkit.exceptions import TOMLKitError
+
 # --- schema ---
 
 
@@ -222,3 +225,55 @@ def apply_scan_cli_overrides(
     if exclude_dirs is not None:
         config.scan.exclude_dirs = parse_patterns(exclude_dirs)
         config.scan.exclude_dirs_add = []
+
+
+def resolve_save_target(cwd: Path | None = None) -> Path:
+    """Determine where to persist settings: nearest project .sift.toml if it exists, else user config."""
+    project = _find_project_config((cwd or Path.cwd()).resolve())
+    if project is not None:
+        return project
+    return _user_config_path()
+
+
+def save_view_columns(
+    views: dict[str, list[str]],
+    path: Path | None = None,
+    *,
+    cwd: Path | None = None,
+) -> Path:
+    """Update [views.<key>].columns in TOML file.
+
+    Preserves comments, order, unknown sections. Returns path written.
+    """
+    target = path if path is not None else resolve_save_target(cwd)
+    target = Path(target).expanduser().absolute()
+
+    doc = tomlkit.document()
+    if target.is_file():
+        try:
+            content = target.read_text(encoding="utf-8")
+            doc = tomlkit.parse(content)
+        except (TOMLKitError, OSError) as exc:
+            raise ValueError(f"cannot parse existing TOML at {target}: {exc}") from exc
+
+    if "views" not in doc:
+        doc["views"] = tomlkit.table()
+
+    views_table = doc["views"]
+    if not isinstance(views_table, dict):
+        views_table = tomlkit.table()
+        doc["views"] = views_table
+
+    for view_key, cols in views.items():
+        if view_key not in views_table:
+            views_table[view_key] = tomlkit.table()
+        view_table = views_table[view_key]
+        if not isinstance(view_table, dict):
+            view_table = tomlkit.table()
+            views_table[view_key] = view_table
+        view_table["columns"] = list(cols)
+
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_text(tomlkit.dumps(doc), encoding="utf-8")
+    return target
+
