@@ -4,6 +4,7 @@ from pathlib import Path
 
 import pytest
 from textual.app import App, ComposeResult
+
 from sift.engine import ScanOptions, SiftEngine
 from sift.tui import SiftApp
 from sift.tui.messages import (

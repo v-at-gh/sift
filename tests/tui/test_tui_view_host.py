@@ -1,11 +1,9 @@
 from __future__ import annotations
 
-from pathlib import Path
-import pytest
 from textual.app import App, ComposeResult
 from textual.widgets import Static
 
-from sift.tui.widgets import TabbedViewHost, ViewHost
+from sift.tui.widgets import TabbedViewHost
 
 
 async def test_viewhost_methods() -> None:

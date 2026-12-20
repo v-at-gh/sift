@@ -1,12 +1,13 @@
 from __future__ import annotations
 
 from pathlib import Path
-import pytest
 from unittest.mock import patch
 
+import pytest
+
 from sift.core.files import SourceFile
-from sift.engine import ScanOptions, SiftEngine
 from sift.core.transforms import supported_transform_operations
+from sift.engine import ScanOptions, SiftEngine
 
 
 @pytest.fixture

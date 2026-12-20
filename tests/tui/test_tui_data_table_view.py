@@ -4,7 +4,6 @@ from pathlib import Path
 
 import pytest
 from textual.app import App, ComposeResult
-from textual.widgets import DataTable
 
 from sift.engine import ScanOptions, SiftEngine
 from sift.tui import SiftApp

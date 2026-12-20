@@ -2,8 +2,6 @@ from __future__ import annotations
 
 from pathlib import Path
 
-import pytest
-
 from sift.core import prepare_content, strip_is_unsafe
 
 

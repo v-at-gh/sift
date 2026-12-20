@@ -1,11 +1,15 @@
 from __future__ import annotations
 
 import logging
-import os
 from pathlib import Path
+
 import pytest
 
-from sift.logging_utils import setup_debug_logging, log_phase, FlushingRotatingFileHandler
+from sift.logging_utils import (
+    FlushingRotatingFileHandler,
+    log_phase,
+    setup_debug_logging,
+)
 
 
 def test_debug_off_by_default(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -107,7 +111,7 @@ def test_debug_env_false_disables(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 def test_toggle_file_emits_debug_log(sample_tree: Path, isolated_home: Path, caplog: pytest.LogCaptureFixture) -> None:
-    from sift.engine import SiftEngine, ScanOptions
+    from sift.engine import ScanOptions, SiftEngine
     engine = SiftEngine([sample_tree], use_cache=False)
     engine.scan(ScanOptions(include_patterns=["*.py"]))
     f = engine.visible_files()[0]

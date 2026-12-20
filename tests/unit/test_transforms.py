@@ -4,10 +4,10 @@ from pathlib import Path
 
 import pytest
 
-from sift.core.transforms import dispatch
 from sift.core.transforms import (
     TRANSFORM_OPERATIONS,
     compact_json,
+    dispatch,
     operation_support_reason,
     prepare_content,
     remove_comments_for_file,

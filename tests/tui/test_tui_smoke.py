@@ -1,6 +1,8 @@
-import pytest
 from pathlib import Path
+
+import pytest
 from textual.widgets import Input, Label
+
 from sift.tui import SiftApp
 from sift.tui.widgets import PreviewPane, ViewHost
 
@@ -181,8 +183,9 @@ async def test_dump_ignores_disabled_checkbox(
     tmp_path: Path,
 ) -> None:
     """Regression: disabled-but-checked must not be passed to write_dump."""
-    from sift.tui.widgets import ActionsPane
     from textual.widgets import Checkbox
+
+    from sift.tui.widgets import ActionsPane
 
     app = SiftApp([sample_tree])
     async with app.run_test(size=(120, 40)) as pilot:
@@ -236,7 +239,6 @@ async def test_tree_h_key_collapses_directory(sample_tree: Path, isolated_home: 
 
 
 async def test_tree_h_on_file_jumps_to_parent(sample_tree: Path, isolated_home: Path) -> None:
-    from sift.tui.widgets import FileTreeView
     app = SiftApp([sample_tree])
     async with app.run_test(size=(120, 40)) as pilot:
         for _ in range(20):
@@ -252,7 +254,6 @@ async def test_tree_h_on_file_jumps_to_parent(sample_tree: Path, isolated_home: 
 
 
 async def test_tree_shift_h_collapses_all(sample_tree: Path, isolated_home: Path) -> None:
-    from sift.tui.widgets import FileTreeView
     app = SiftApp([sample_tree])
     async with app.run_test(size=(120, 40)) as pilot:
         for _ in range(20):

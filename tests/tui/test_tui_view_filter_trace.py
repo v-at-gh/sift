@@ -3,8 +3,9 @@ from __future__ import annotations
 import logging
 from pathlib import Path
 
-from sift.tui import SiftApp
 from textual.widgets import Input
+
+from sift.tui import SiftApp
 
 
 async def _ready(pilot) -> None:

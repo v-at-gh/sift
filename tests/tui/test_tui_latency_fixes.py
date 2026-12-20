@@ -1,7 +1,9 @@
 from __future__ import annotations
 
 from pathlib import Path
+
 import pytest
+
 from sift.engine import ScanOptions, SiftEngine
 from sift.tui import SiftApp
 from sift.tui.widgets import FileTableView, FileTreeView, ViewHost

@@ -1,11 +1,9 @@
 from __future__ import annotations
 
 from pathlib import Path
-import pytest
 
-from sift.engine import SiftEngine
 from sift.tui import SiftApp
-from sift.tui.widgets import SelectedFilesView, PreviewPane
+from sift.tui.widgets import SelectedFilesView
 
 
 async def _wait_for_scan(app: SiftApp, pilot) -> None:

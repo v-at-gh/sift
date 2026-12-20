@@ -31,7 +31,7 @@ class _Host(App):
         self.highlights.append(msg.source_file)
 
 
-from sift.core import SourceFile  # noqa: E402
+from sift.core import SourceFile
 
 
 @pytest.fixture

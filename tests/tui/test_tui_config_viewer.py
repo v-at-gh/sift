@@ -1,8 +1,9 @@
 from __future__ import annotations
 
 from pathlib import Path
+
 import pytest
-from textual.widgets import Button, TextArea, Input
+from textual.widgets import Button, Input, TextArea
 
 from sift.engine import ScanOptions, SiftEngine
 from sift.tui import SiftApp

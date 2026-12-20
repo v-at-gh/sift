@@ -3,7 +3,6 @@ from __future__ import annotations
 import logging
 from pathlib import Path
 
-import pytest
 from textual.app import App, ComposeResult
 from textual.widgets import TabbedContent, TabPane
 
@@ -16,9 +15,8 @@ class _Host(App):
         self.received: list[int] = []
 
     def compose(self) -> ComposeResult:
-        with TabbedContent(initial="log-tab"):
-            with TabPane("Log", id="log-tab"):
-                yield LogPane(id="pane")
+        with TabbedContent(initial="log-tab"), TabPane("Log", id="log-tab"):
+            yield LogPane(id="pane")
 
     def on_log_error_count_changed(self, msg: LogErrorCountChanged) -> None:
         self.received.append(msg.count)
