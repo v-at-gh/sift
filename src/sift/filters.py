@@ -15,12 +15,16 @@ without ``**`` the behaviour is identical.
 from __future__ import annotations
 
 import fnmatch
+import logging
 import re
 from dataclasses import dataclass, field
 from functools import lru_cache
 from typing import Iterable
 
 from .core import SourceFile
+from .logging_utils import log_phase
+
+logger = logging.getLogger("sift.filters")
 
 # --- expression parsing ---
 
@@ -172,7 +176,11 @@ class ViewQuery:
         return cls(all_extensions=exts)
 
     def set_patterns(self, expr: str) -> None:
-        self.includes, self.excludes = parse_filter_expression(expr)
+        fields = {"expr": expr if len(expr) <= 80 else f"{expr[:77]}..."}
+        with log_phase("view_filter.parse", logger, fields):
+            self.includes, self.excludes = parse_filter_expression(expr)
+            fields["n_includes"] = len(self.includes)
+            fields["n_excludes"] = len(self.excludes)
 
     def set_extension_enabled(self, ext: str, enabled: bool) -> None:
         if enabled:

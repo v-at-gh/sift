@@ -146,11 +146,12 @@ def log_phase(
         return
 
     start = time.perf_counter()
-    extra_str = f" {extra}" if extra else ""
     log_func = logger.trace if level == TRACE else logger.debug  # type: ignore[attr-defined]
+    extra_str = f" {extra}" if extra else ""
     log_func("PHASE BEGIN '%s'%s", name, extra_str)
     try:
         yield
     finally:
         duration_ms = (time.perf_counter() - start) * 1000.0
+        extra_str = f" {extra}" if extra else ""
         log_func("PHASE END   '%s' took %.3f ms%s", name, duration_ms, extra_str)

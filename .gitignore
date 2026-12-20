@@ -230,6 +230,8 @@ __marimo__/
 
 # AI/Human rendez vous point
 reports/
+.artifacts/
+.briefs/
 
 # Editors / OS
 .DS_Store
