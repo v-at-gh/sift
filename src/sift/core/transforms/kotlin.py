@@ -16,8 +16,8 @@ KOTLIN_EXTENSIONS = {".kt", ".kts"}
 def _kotlin_available() -> bool:
     """True if the optional kotlin tree-sitter dependency is importable."""
     try:
-        import tree_sitter_kotlin  # noqa: F401
         import tree_sitter  # noqa: F401
+        import tree_sitter_kotlin  # noqa: F401
     except ImportError:
         return False
     return True
@@ -29,8 +29,8 @@ def get_kotlin_parser():
     if _KOTLIN_PARSER is not None:
         return _KOTLIN_PARSER
     try:
-        from tree_sitter import Language, Parser
         import tree_sitter_kotlin
+        from tree_sitter import Language, Parser
     except ImportError as exc:
         raise ValueError(
             "Kotlin comment removal requires optional dependencies; run "

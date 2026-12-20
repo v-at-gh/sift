@@ -179,7 +179,7 @@ class Cache:
     def close(self) -> None:
         self._conn.close()
 
-    def __enter__(self) -> "Cache":
+    def __enter__(self) -> Cache:
         return self
 
     def __exit__(self, *exc: object) -> None:

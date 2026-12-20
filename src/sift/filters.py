@@ -17,9 +17,9 @@ from __future__ import annotations
 import fnmatch
 import logging
 import re
+from collections.abc import Iterable
 from dataclasses import dataclass, field
 from functools import lru_cache
-from typing import Iterable
 
 from .core import SourceFile
 from .logging_utils import log_phase
@@ -171,7 +171,7 @@ class ViewQuery:
             self.enabled_extensions = set(self.all_extensions)
 
     @classmethod
-    def from_files(cls, files: Iterable[SourceFile]) -> "ViewQuery":
+    def from_files(cls, files: Iterable[SourceFile]) -> ViewQuery:
         exts = sorted({f.extension for f in files}, key=_extension_sort_key)
         return cls(all_extensions=exts)
 

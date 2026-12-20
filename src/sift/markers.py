@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import re
 import secrets
-from typing import Iterator
+from collections.abc import Iterator
 
 NONCE_LEN = 8
 

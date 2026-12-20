@@ -5,8 +5,9 @@ from __future__ import annotations
 from collections.abc import Iterable
 from pathlib import Path
 
-from .c_style import C_STYLE_COMMENT_OPTIONS, remove_c_style_comments
 from ..files import SourceFile
+from .c_style import C_STYLE_COMMENT_OPTIONS, remove_c_style_comments
+from .json_transform import compact_json
 from .kotlin import (
     KOTLIN_EXTENSIONS,
     _kotlin_available,
@@ -14,7 +15,6 @@ from .kotlin import (
     remove_kotlin_comments,
     remove_kotlin_doc_comments,
 )
-from .json_transform import compact_json
 from .python import PYTHON_EXTENSIONS, remove_python_comments, remove_python_docstrings
 from .rust import remove_rust_doc_comments
 from .whitespace import LEADING_WHITESPACE_RE, strip_is_unsafe

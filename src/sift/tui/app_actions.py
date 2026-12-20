@@ -10,7 +10,6 @@ from .widgets import (
     ExtensionsPane,
     FileTableView,
     FileTreeView,
-    LogPane,
     PreviewPane,
     ViewHost,
 )

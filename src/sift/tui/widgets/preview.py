@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+
 from textual.widgets import TextArea
 
 from ...core import SourceFile, is_binary

@@ -2,11 +2,14 @@
 
 from __future__ import annotations
 
+import logging
 from collections.abc import Iterable
 from pathlib import Path
 
 from textual.message import Message
 from textual.widgets import DataTable
+
+from sift.logging_utils import log_phase
 
 from ...core import SourceFile
 from ...engine import SiftEngine
@@ -18,8 +21,6 @@ from ..format import (
 )
 from ..messages import FileToggleRequested
 from .base import SiftDataTableView
-import logging
-from sift.logging_utils import log_phase
 
 logger = logging.getLogger("sift.tui")
 

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 from pathlib import Path
 
 from textual import on
@@ -14,11 +15,13 @@ from textual.widgets import (
     Input,
     Label,
     Static,
-    TabbedContent,
     TabPane,
 )
-from ..engine import SiftEngine
+
+from sift.logging_utils import TRACE, log_phase
+
 from ..config import SiftConfig, load_config, resolve_scan
+from ..engine import SiftEngine
 from .app_actions import ActionsMixin
 from .app_dump import DumpMixin
 from .app_events import EventLogicMixin
@@ -43,8 +46,6 @@ from .widgets import (
     TabbedViewHost,
     ViewHost,
 )
-import logging
-from sift.logging_utils import TRACE, log_phase
 
 logger = logging.getLogger("sift.tui")
 

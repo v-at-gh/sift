@@ -14,7 +14,13 @@ from textual.containers import Horizontal, Vertical
 from textual.screen import ModalScreen
 from textual.widgets import Button, Input, Label, TextArea
 
-from ...config import load_config, SiftConfig, _user_config_path, _find_project_config, save_view_columns
+from ...config import (
+    SiftConfig,
+    _find_project_config,
+    _user_config_path,
+    load_config,
+    save_view_columns,
+)
 from ...engine import SiftEngine
 from ..widgets.base import FileView
 

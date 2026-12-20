@@ -2,7 +2,11 @@
 
 from __future__ import annotations
 
+import logging
+
 from textual.widgets import Input, Label, Static
+
+from sift.logging_utils import log_phase
 
 from .widgets import (
     ActionsPane,
@@ -12,8 +16,6 @@ from .widgets import (
     ViewHost,
 )
 from .widgets.file_table import MAX_TABLE_ROWS
-import logging
-from sift.logging_utils import log_phase
 
 logger = logging.getLogger("sift.tui")
 

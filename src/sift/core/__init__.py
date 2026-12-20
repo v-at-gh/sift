@@ -1,5 +1,12 @@
 """Core module aggregator (re-exports the public API)."""
 
+from .dump import (
+    DEFAULT_FILE_FORMAT,
+    DumpError,
+    DumpResult,
+    write_dump_atomic,
+    write_dump_stream,
+)
 from .files import (
     DEFAULT_EXCLUDE_DIRS,
     DEFAULT_TUI_EXCLUDE_DIRS,
@@ -26,10 +33,3 @@ from .transforms import (
     validate_doc_support,
 )
 from .transforms.kotlin import _kotlin_available
-from .dump import (
-    DEFAULT_FILE_FORMAT,
-    DumpError,
-    DumpResult,
-    write_dump_atomic,
-    write_dump_stream,
-)

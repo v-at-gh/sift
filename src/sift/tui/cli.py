@@ -4,12 +4,12 @@ from __future__ import annotations
 
 import argparse
 import os
-from pathlib import Path
+
+from sift.logging_utils import setup_debug_logging
 
 from ..config import apply_scan_cli_overrides, load_config
 from ..core import validate_roots
 from .app import SiftApp
-from sift.logging_utils import setup_debug_logging
 
 
 def build_parser() -> argparse.ArgumentParser:

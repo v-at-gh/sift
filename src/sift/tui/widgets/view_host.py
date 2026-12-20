@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Iterable
+
 from textual import on
 from textual.app import ComposeResult
 from textual.containers import Container
