@@ -20,6 +20,7 @@ def build_bindings(keys: KeysConfig) -> list[Binding]:
         Binding(keys.next_view, "next_view", "Next view"),
         Binding(keys.show_tree, "show_tree", show=False),
         Binding(keys.show_table, "show_table", show=False),
+        Binding(keys.show_selected, "show_selected", show=False),
         Binding(keys.open_preview, "open_preview", "Preview"),
         Binding(keys.down_vim, "cursor_down", show=False),
         Binding(keys.up_vim, "cursor_up", show=False),

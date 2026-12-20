@@ -39,6 +39,7 @@ from .widgets import (
     LogErrorCountChanged,
     LogPane,
     PreviewPane,
+    SelectedFilesView,
     TabbedViewHost,
     ViewHost,
 )
@@ -99,15 +100,18 @@ class SiftApp(ScanMixin, ActionsMixin, EventLogicMixin, DumpMixin, App[None]):
             yield ExtensionsPane(id="extensions-pane")
             tree = FileTreeView(id="file-tree")
             table = FileTableView(id="file-table")
+            selected = SelectedFilesView(id="file-selected")
             preview = PreviewPane(id="preview-view")
             log = LogPane(id="log-view")
             self.file_views.append(tree)
             self.file_views.append(table)
+            self.file_views.append(selected)
             yield TabbedViewHost(
                 initial="tree-tab",
                 view_specs=[
                     ("tree-tab", "Tree", tree),
                     ("table-tab", "Table", table),
+                    ("selected-tab", "Selected", selected),
                     ("preview-tab", "Preview", preview),
                     ("log-tab", "Log", log),
                 ],

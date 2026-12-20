@@ -8,6 +8,7 @@ from .widgets import (
     ActionsPane,
     ExtensionsPane,
     PreviewPane,
+    SelectedFilesView,
     ViewHost,
 )
 from .widgets.file_table import MAX_TABLE_ROWS
@@ -52,7 +53,7 @@ class EventLogicMixin:
         active_view = view_host.current_active_view()
         for view in self.file_views:
             key = view.id.removeprefix("file-")
-            if view == active_view and key in self._dirty_views:
+            if view == active_view and (key in self._dirty_views or isinstance(view, SelectedFilesView)):
                 view.rebuild(self.engine)
                 self._dirty_views.discard(key)
 
@@ -62,7 +63,7 @@ class EventLogicMixin:
         view = event.view
         if view and view.id:
             key = view.id.removeprefix("file-")
-            if key in self._dirty_views:
+            if key in self._dirty_views or isinstance(view, SelectedFilesView):
                 view.rebuild(self.engine)
                 self._dirty_views.discard(key)
         self.call_after_refresh(self._focus_active_view)

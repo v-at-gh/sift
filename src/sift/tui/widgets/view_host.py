@@ -113,6 +113,7 @@ class TabbedViewHost(ViewHost):
                 tabs.active = tab_id
             except Exception:
                 pass
+            self.post_message(self.ViewActivated(view))
             view.focus()
 
     def previous_view(self) -> Widget | None:

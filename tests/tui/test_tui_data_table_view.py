@@ -103,8 +103,8 @@ async def test_registry_iterates_all_views(engine: SiftEngine, sample_tree: Path
     async with app.run_test() as pilot:
         for _ in range(20):
             await pilot.pause(0.05)
-        # SiftApp composes tree and table views into file_views registry
-        assert len(app.file_views) == 2
+        # SiftApp composes tree, table, and selected views into file_views registry
+        assert len(app.file_views) == 3
         for view in app.file_views:
             assert hasattr(view, "rebuild")
             assert hasattr(view, "refresh_markers")

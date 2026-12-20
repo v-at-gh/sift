@@ -64,6 +64,11 @@ class ActionsMixin:
             return
         self.query_one(ViewHost).set_active_view(self.query_one("#file-table"))
 
+    def action_show_selected(self) -> None:
+        if isinstance(self.focused, Input):
+            return
+        self.query_one(ViewHost).set_active_view(self.query_one("#file-selected"))
+
     def action_show_preview(self) -> None:
         if isinstance(self.focused, Input):
             return
@@ -102,7 +107,7 @@ class ActionsMixin:
             or self.focused.id != "file-tree"
         ):
             return
-        self.query_one("#file-tree", FileTreeView).collapse_current_directory()
+        self.query_one("#file-tree", FileTreeView).collapse_current()
 
     def action_tree_right(self) -> None:
         if (
@@ -111,7 +116,7 @@ class ActionsMixin:
             or self.focused.id != "file-tree"
         ):
             return
-        self.query_one("#file-tree", FileTreeView).expand_current_directory()
+        self.query_one("#file-tree", FileTreeView).expand_current()
 
     def action_tree_collapse_all(self) -> None:
         if (
@@ -120,7 +125,7 @@ class ActionsMixin:
             or self.focused.id != "file-tree"
         ):
             return
-        self.query_one("#file-tree", FileTreeView).collapse_all()
+        self.query_one("#file-tree", FileTreeView).collapse_to_root()
 
     def action_focus_view_filter(self) -> None:
         if not isinstance(self.focused, Input):
