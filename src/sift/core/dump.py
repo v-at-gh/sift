@@ -4,10 +4,11 @@ from __future__ import annotations
 
 import os
 import tempfile
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
+from contextlib import suppress
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Iterable, TextIO
+from typing import TextIO, cast
 
 from ..markers import make_markers
 from .files import SourceFile, _is_output_file, display_path
@@ -77,7 +78,12 @@ def write_dump_stream(
             )
             continue
 
-        def report_unsupported(operation: str, reason: str) -> None:
+        def report_unsupported(
+            operation: str,
+            reason: str,
+            *,
+            source_file: SourceFile = source_file,
+        ) -> None:
             report(
                 DumpError(
                     path=source_file.path,
@@ -160,7 +166,7 @@ def write_dump_atomic(
             temporary_path = output.name
             result = write_dump_stream(
                 files,
-                output,
+                cast(TextIO, cast(object, output)),
                 absolute_paths=absolute_paths,
                 file_format=file_format,
                 remove_comments=remove_comments,
@@ -175,8 +181,6 @@ def write_dump_atomic(
         return result
     except Exception:
         if temporary_path is not None:
-            try:
+            with suppress(OSError):
                 os.unlink(temporary_path)
-            except OSError:
-                pass
         raise

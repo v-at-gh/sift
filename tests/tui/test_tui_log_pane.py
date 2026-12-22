@@ -3,7 +3,6 @@ from __future__ import annotations
 import logging
 from pathlib import Path
 
-import pytest
 from textual.app import App, ComposeResult
 from textual.widgets import TabbedContent, TabPane
 
@@ -16,9 +15,8 @@ class _Host(App):
         self.received: list[int] = []
 
     def compose(self) -> ComposeResult:
-        with TabbedContent(initial="log-tab"):
-            with TabPane("Log", id="log-tab"):
-                yield LogPane(id="pane")
+        with TabbedContent(initial="log-tab"), TabPane("Log", id="log-tab"):
+            yield LogPane(id="pane")
 
     def on_log_error_count_changed(self, msg: LogErrorCountChanged) -> None:
         self.received.append(msg.count)
@@ -65,8 +63,6 @@ async def test_no_duplicate_handlers_on_remount(isolated_home: Path) -> None:
     async with app2.run_test():
         pass
     handlers_for_session = [
-        h
-        for h in logger.handlers
-        if getattr(h, "baseFilename", "").endswith("session.log")
+        h for h in logger.handlers if getattr(h, "baseFilename", "").endswith("session.log")
     ]
     assert len(handlers_for_session) <= 1

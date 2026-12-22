@@ -2,13 +2,14 @@
 
 from __future__ import annotations
 
-from collections.abc import Iterable
-from contextlib import nullcontext
 import os
+from collections.abc import Iterable
+from contextlib import AbstractContextManager, nullcontext, suppress
 from pathlib import Path
-from typing import ContextManager, Protocol, runtime_checkable
+from typing import Any, ClassVar, Protocol, runtime_checkable
 
 from textual.widgets import DataTable
+from textual.widgets.data_table import ColumnKey
 
 from ...core import SourceFile
 from ...engine import SiftEngine
@@ -18,26 +19,27 @@ from ..messages import CurrentFileChanged
 
 @runtime_checkable
 class FileView(Protocol):
-    id: str | None
+    @property
+    def id(self) -> str | None: ...
+
+    COLUMNS: ClassVar[list[tuple[str, str, int | None]]]
 
     @property
-    def columns_spec(self) -> list[tuple[str, str, int | None]]:
-        ...
+    def columns_spec(self) -> list[tuple[str, str, int | None]]: ...
 
-    def rebuild(self, engine: SiftEngine) -> None:
-        ...
+    def rebuild(self, engine: SiftEngine) -> None: ...
 
-    def refresh_markers(self, engine: SiftEngine) -> None:
-        ...
+    def refresh_markers(self, engine: SiftEngine) -> None: ...
 
-    def set_human_sizes(self, human: bool) -> None:
-        ...
+    def set_human_sizes(self, human: bool) -> None: ...
 
-    def current_file(self) -> SourceFile | None:
-        ...
+    def set_columns(self, spec: list[tuple[str, str, int | None]]) -> None: ...
 
-    def current_kind_and_item(self) -> tuple[str | None, Path | SourceFile | None]:
-        ...
+    def focus(self, scroll_visible: bool = ...) -> Any: ...
+
+    def current_file(self) -> SourceFile | None: ...
+
+    def current_kind_and_item(self) -> tuple[str | None, Path | SourceFile | None]: ...
 
 
 def validate_column_spec(
@@ -60,7 +62,7 @@ def validate_column_spec(
 class SiftDataTableView(DataTable):
     """Base DataTable view hosting shared initialization, cursor, size, and sort helpers."""
 
-    COLUMNS: list[tuple[str, str, int | None]] = []
+    COLUMNS: ClassVar[list[tuple[str, str, int | None]]] = []
 
     def __init__(self, *, id: str | None = None) -> None:
         super().__init__(
@@ -97,14 +99,15 @@ class SiftDataTableView(DataTable):
                 self.add_column(label, key=key, width=w)
             self._columns_created = True
         else:
-            try:
-                self.columns["length"].width = length_width
-            except Exception:
-                pass
+            with suppress(KeyError):
+                self.columns[ColumnKey("length")].width = length_width
 
     def set_columns(self, spec: list[tuple[str, str, int | None]]) -> None:
         self._columns_spec = list(spec)
         self._columns_created = False
+
+    def current_file(self) -> SourceFile | None:
+        return None
 
     def _iter_length_cells(self) -> Iterable[tuple[str, int]]:
         return ()
@@ -114,10 +117,8 @@ class SiftDataTableView(DataTable):
             return
         self._human_sizes = human
         length_width = 15 if not human else 9
-        try:
-            self.columns["length"].width = length_width
-        except Exception:
-            pass
+        with suppress(KeyError):
+            self.columns[ColumnKey("length")].width = length_width
         for row_key, size in self._iter_length_cells():
             self.update_cell(row_key, "length", format_size(size, human))
 
@@ -126,7 +127,7 @@ class SiftDataTableView(DataTable):
             return None
         try:
             rk, _ = self.coordinate_to_cell_key(self.cursor_coordinate)
-        except Exception:
+        except Exception:  # noqa: BLE001 -- the cursor can become stale during a row rebuild
             return None
         return getattr(rk, "value", str(rk))
 
@@ -150,7 +151,7 @@ class SiftDataTableView(DataTable):
             self._sort_reverse = column_key in default_reverse_cols
         return self._sort_column, self._sort_reverse
 
-    def _update_scope(self) -> ContextManager:
+    def _update_scope(self) -> AbstractContextManager[None]:
         """Batch UI refreshes when available; fall back to no-op."""
         if os.environ.get("SIFT_DISABLE_BATCH", "").strip().lower() in {"1", "true", "yes", "on"}:
             return nullcontext()

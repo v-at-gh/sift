@@ -1,12 +1,12 @@
 from __future__ import annotations
 
 from pathlib import Path
+
 import pytest
-from textual.widgets import TabbedContent
 
 from sift.engine import ScanOptions, SiftEngine
 from sift.tui import SiftApp
-from sift.tui.widgets import FileTableView, FileTreeView
+from sift.tui.widgets import FileTableView, FileTreeView, ViewHost
 
 
 @pytest.fixture
@@ -44,7 +44,7 @@ async def test_refresh_only_active_view(engine: SiftEngine) -> None:
         table_view.refresh_markers = spy_table_rm
 
         # Tree tab is active initially
-        assert app.query_one("#views", TabbedContent).active == "tree-tab"
+        assert app.query_one(ViewHost).current_active_view() == tree_view
 
         # Toggle current file
         tree_view.move_cursor(row=0, column=0)
@@ -56,7 +56,7 @@ async def test_refresh_only_active_view(engine: SiftEngine) -> None:
         assert table_refr_count == 0
 
         # Now switch to table tab
-        app.query_one("#views", TabbedContent).active = "table-tab"
+        app.query_one(ViewHost).set_active_view(table_view)
         await pilot.pause()
 
         # Table should now reflect selection and rebuild via _handle_tab_activated
@@ -72,13 +72,13 @@ async def test_refresh_markers_uses_batch_update(engine: SiftEngine) -> None:
         table_view = app.query_one(FileTableView)
 
         scope_enter_count = 0
-        orig_update_scope = table_view._update_scope
 
         class DummyContext:
             def __enter__(self):
                 nonlocal scope_enter_count
                 scope_enter_count += 1
                 return self
+
             def __exit__(self, exc_type, exc_val, exc_tb):
                 pass
 
@@ -119,7 +119,7 @@ async def test_dir_counts_recomputed_once_per_refresh(engine: SiftEngine) -> Non
             rebuild_count += 1
             return orig_rebuild_dir_counts()
 
-        engine._rebuild_dir_counts = spy_rebuild_counts
+        engine._rebuild_dir_counts = spy_rebuild_counts  # type: ignore[method-assign]
 
         # Invalidate counts to force recompute on next access
         engine._invalidate_selection_counts()
@@ -131,7 +131,9 @@ async def test_dir_counts_recomputed_once_per_refresh(engine: SiftEngine) -> Non
         assert rebuild_count == 1
 
 
-async def test_update_scope_respects_disable_env(engine: SiftEngine, monkeypatch: pytest.MonkeyPatch) -> None:
+async def test_update_scope_respects_disable_env(
+    engine: SiftEngine, monkeypatch: pytest.MonkeyPatch
+) -> None:
     app = SiftApp(roots=[engine.roots[0]])
     async with app.run_test(size=(120, 40)) as pilot:
         await pilot.pause()

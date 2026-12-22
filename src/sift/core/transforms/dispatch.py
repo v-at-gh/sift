@@ -5,8 +5,9 @@ from __future__ import annotations
 from collections.abc import Iterable
 from pathlib import Path
 
-from .c_style import C_STYLE_COMMENT_OPTIONS, remove_c_style_comments
 from ..files import SourceFile
+from .c_style import C_STYLE_COMMENT_OPTIONS, remove_c_style_comments
+from .json_transform import compact_json
 from .kotlin import (
     KOTLIN_EXTENSIONS,
     _kotlin_available,
@@ -14,7 +15,6 @@ from .kotlin import (
     remove_kotlin_comments,
     remove_kotlin_doc_comments,
 )
-from .json_transform import compact_json
 from .python import PYTHON_EXTENSIONS, remove_python_comments, remove_python_docstrings
 from .rust import remove_rust_doc_comments
 from .whitespace import LEADING_WHITESPACE_RE, strip_is_unsafe
@@ -37,9 +37,7 @@ def remove_comments_for_file(source: str, path: Path) -> str:
     options = C_STYLE_COMMENT_OPTIONS.get(extension)
     if options is not None:
         return remove_c_style_comments(source, options)
-    supported = sorted(
-        PYTHON_EXTENSIONS | KOTLIN_EXTENSIONS | set(C_STYLE_COMMENT_OPTIONS)
-    )
+    supported = sorted(PYTHON_EXTENSIONS | KOTLIN_EXTENSIONS | set(C_STYLE_COMMENT_OPTIONS))
     raise ValueError(
         f"no comment-removal rules for {path} (extension {extension or '<none>'}); "
         f"supported extensions: {', '.join(supported)}"
@@ -100,10 +98,7 @@ def operation_support_reason(path: Path, operation: str) -> str | None:
                 "Go uses ordinary // comments for documentation, so identifying "
                 "them requires syntax-aware declaration analysis"
             )
-        return (
-            "documentation removal does not support extension "
-            f"{extension or '<none>'}"
-        )
+        return f"documentation removal does not support extension {extension or '<none>'}"
     if operation == "compact_json":
         if extension == ".json":
             return None
@@ -111,10 +106,7 @@ def operation_support_reason(path: Path, operation: str) -> str | None:
     if operation == "strip_leading_whitespace":
         if not strip_is_unsafe(path):
             return None
-        return (
-            "leading-whitespace stripping is unsafe for this format "
-            f"({path.name})"
-        )
+        return f"leading-whitespace stripping is unsafe for this format ({path.name})"
     raise ValueError(f"unknown transform operation: {operation}")
 
 
@@ -143,9 +135,7 @@ def validate_comment_support(files: Iterable[SourceFile]) -> None:
     """Fail early if any file lacks a remover; initialise Kotlin dependencies."""
     files = list(files)
     supported = PYTHON_EXTENSIONS | KOTLIN_EXTENSIONS | set(C_STYLE_COMMENT_OPTIONS)
-    unsupported = sorted(
-        {item.extension for item in files if item.extension not in supported}
-    )
+    unsupported = sorted({item.extension for item in files if item.extension not in supported})
     if unsupported:
         raise ValueError(
             "comment removal does not support extension(s): "
@@ -159,14 +149,9 @@ def validate_doc_support(files: Iterable[SourceFile]) -> None:
     """Fail early if documentation stripping is unsupported for a selected file."""
     files = list(files)
     supported = (
-        PYTHON_EXTENSIONS
-        | KOTLIN_EXTENSIONS
-        | (set(C_STYLE_COMMENT_OPTIONS) - {".go"})
-        | {".rs"}
+        PYTHON_EXTENSIONS | KOTLIN_EXTENSIONS | (set(C_STYLE_COMMENT_OPTIONS) - {".go"}) | {".rs"}
     )
-    unsupported = sorted(
-        {item.extension for item in files if item.extension not in supported}
-    )
+    unsupported = sorted({item.extension for item in files if item.extension not in supported})
     if unsupported:
         raise ValueError(
             "documentation removal does not support extension(s): "

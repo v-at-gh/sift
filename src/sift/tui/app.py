@@ -2,11 +2,13 @@
 
 from __future__ import annotations
 
+import logging
 from pathlib import Path
 
 from textual import on
 from textual.app import App, ComposeResult
 from textual.containers import Horizontal
+from textual.css.query import NoMatches
 from textual.widgets import (
     Button,
     Footer,
@@ -14,11 +16,13 @@ from textual.widgets import (
     Input,
     Label,
     Static,
-    TabbedContent,
     TabPane,
 )
-from ..engine import SiftEngine
+
+from sift.logging_utils import TRACE, log_phase
+
 from ..config import SiftConfig, load_config, resolve_scan
+from ..engine import SiftEngine
 from .app_actions import ActionsMixin
 from .app_dump import DumpMixin
 from .app_events import EventLogicMixin
@@ -39,9 +43,10 @@ from .widgets import (
     LogErrorCountChanged,
     LogPane,
     PreviewPane,
+    SelectedFilesView,
+    TabbedViewHost,
+    ViewHost,
 )
-import logging
-from sift.logging_utils import log_phase
 
 logger = logging.getLogger("sift.tui")
 
@@ -53,9 +58,7 @@ class SiftApp(ScanMixin, ActionsMixin, EventLogicMixin, DumpMixin, App[None]):
     ENABLE_COMMAND_PALETTE = False
     CSS_PATH = "styles.tcss"
 
-    def __init__(
-        self, roots: list[Path] | None = None, config: SiftConfig | None = None
-    ) -> None:
+    def __init__(self, roots: list[Path] | None = None, config: SiftConfig | None = None) -> None:
         self._config = config or load_config()
         super().__init__()
         self._default_output = ""
@@ -64,6 +67,7 @@ class SiftApp(ScanMixin, ActionsMixin, EventLogicMixin, DumpMixin, App[None]):
                 b.key, b.action, b.description or "", show=b.show, priority=b.priority
             )
         self._bindings.bind("ctrl+,", "open_settings", "Settings", show=True)
+        self._bindings.bind("ctrl+shift+,", "open_config_viewer", "Config", show=True)
         self._roots = roots or []
         self.engine: SiftEngine | None = None
         self.file_views: list[FileView] = []
@@ -90,23 +94,29 @@ class SiftApp(ScanMixin, ActionsMixin, EventLogicMixin, DumpMixin, App[None]):
             yield Label("Matches: —", id="match-count")
             yield Button("+", id="apply-add", compact=True)
             yield Button("↻", id="apply-replace", compact=True)
-            yield Button("−", id="apply-remove", compact=True)
+            yield Button("−", id="apply-remove", compact=True)  # noqa: RUF001 -- deliberate minus glyph for the remove action
 
         with Horizontal(id="main-area"):
             yield ExtensionsPane(id="extensions-pane")
-            with TabbedContent(initial="tree-tab", id="views"):
-                with TabPane("Tree", id="tree-tab"):
-                    tree = FileTreeView(id="file-tree")
-                    self.file_views.append(tree)
-                    yield tree
-                with TabPane("Table", id="table-tab"):
-                    table = FileTableView(id="file-table")
-                    self.file_views.append(table)
-                    yield table
-                with TabPane("Preview", id="preview-tab"):
-                    yield PreviewPane(id="preview-view")
-                with TabPane("Log", id="log-tab"):
-                    yield LogPane(id="log-view")
+            tree = FileTreeView(id="file-tree")
+            table = FileTableView(id="file-table")
+            selected = SelectedFilesView(id="file-selected")
+            preview = PreviewPane(id="preview-view")
+            log = LogPane(id="log-view")
+            self.file_views.append(tree)
+            self.file_views.append(table)
+            self.file_views.append(selected)
+            yield TabbedViewHost(
+                initial="tree-tab",
+                view_specs=[
+                    ("tree-tab", "Tree", tree),
+                    ("table-tab", "Table", table),
+                    ("selected-tab", "Selected", selected),
+                    ("preview-tab", "Preview", preview),
+                    ("log-tab", "Log", log),
+                ],
+                id="views",
+            )
             yield ActionsPane(id="actions-pane")
 
         yield Static("", id="status")
@@ -134,9 +144,9 @@ class SiftApp(ScanMixin, ActionsMixin, EventLogicMixin, DumpMixin, App[None]):
 
     # --- tab / input events ---
 
-    @on(TabbedContent.TabActivated)
-    def on_tab_activated(self, event: TabbedContent.TabActivated) -> None:
-        self._handle_tab_activated(event)
+    @on(ViewHost.ViewActivated)
+    def on_view_activated(self, event: ViewHost.ViewActivated) -> None:
+        self._handle_view_activated(event)
 
     @on(Input.Submitted)
     def on_filter_submitted(self, event: Input.Submitted) -> None:
@@ -166,8 +176,18 @@ class SiftApp(ScanMixin, ActionsMixin, EventLogicMixin, DumpMixin, App[None]):
                 self._refresh_selection_labels()
 
     def on_current_file_changed(self, msg: CurrentFileChanged) -> None:
-        self.query_one(PreviewPane).load(msg.source_file)
-        self._update_summary()
+        f = msg.source_file
+        rel_path = (
+            self.engine.get_display_path(f)
+            if self.engine is not None and f is not None
+            else (f.relative_path if f is not None else "")
+        )
+        size = f.size if f is not None else 0
+        with log_phase(
+            "current_file_changed", logger, {"path": rel_path, "size": size}, level=TRACE
+        ):
+            self.query_one(PreviewPane).load(msg.source_file)
+            self._update_summary()
 
     def on_file_table_view_sort_changed(self, msg: FileTableView.SortChanged) -> None:
         if self.engine is None:
@@ -181,7 +201,7 @@ class SiftApp(ScanMixin, ActionsMixin, EventLogicMixin, DumpMixin, App[None]):
     def on_log_error_count_changed(self, msg: LogErrorCountChanged) -> None:
         try:
             pane = self.query_one("#log-tab", TabPane)
-        except Exception:
+        except NoMatches:
             return
         n = msg.count
         pane.title = f"Log ({n})" if n else "Log"

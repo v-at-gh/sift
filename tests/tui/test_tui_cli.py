@@ -1,7 +1,5 @@
 from __future__ import annotations
 
-import pytest
-
 from sift.tui.cli import build_parser
 
 
@@ -29,15 +27,13 @@ def test_parser_repeatable_include() -> None:
 
 def test_parser_repeatable_exclude_dir() -> None:
     parser = build_parser()
-    args = parser.parse_args(
-        ["--exclude-dir", ".venv", "--exclude-dir", "node_modules"]
-    )
+    args = parser.parse_args(["--exclude-dir", ".venv", "--exclude-dir", "node_modules"])
     assert args.exclude_dir == [".venv", "node_modules"]
 
 
 def test_parser_debug_flag() -> None:
     parser = build_parser()
     args = parser.parse_args(["--debug"])
-    assert args.debug is True
+    assert bool(args.debug) is True
     args2 = parser.parse_args([])
-    assert args2.debug is False
+    assert bool(args2.debug) is False

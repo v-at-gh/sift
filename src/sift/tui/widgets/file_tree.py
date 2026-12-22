@@ -7,12 +7,16 @@ stable — both are requirements of cursor preservation across rebuilds.
 
 from __future__ import annotations
 
+import logging
 from collections.abc import Iterable
 from pathlib import Path
+from typing import ClassVar
 
 from rich.text import Text
 from textual.binding import Binding
 from textual.widgets import DataTable
+
+from sift.logging_utils import log_phase
 
 from ...core import SourceFile
 from ...engine import SiftEngine
@@ -28,8 +32,6 @@ from ..messages import (
     FileToggleRequested,
 )
 from .base import SiftDataTableView
-import logging
-from sift.logging_utils import log_phase
 
 logger = logging.getLogger("sift.tui")
 
@@ -38,20 +40,20 @@ def _tree_sort_key(engine: SiftEngine, column: str):
     """Compose a sort key closure for entries under a directory."""
 
     def key(entry: tuple[str, Path | SourceFile]) -> tuple:
-        kind, item = entry
+        _kind, item = entry
         if column == "length":
-            primary = engine.dir_size(item) if kind == "dir" else item.size
+            primary = engine.dir_size(item) if isinstance(item, Path) else item.size
         elif column == "mtime":
-            primary = engine.dir_mtime(item) if kind == "dir" else item.mtime_ns
+            primary = engine.dir_mtime(item) if isinstance(item, Path) else item.mtime_ns
         else:
-            return (0, _entry_name(kind, item))
-        return (primary, _entry_name(kind, item))
+            return (0, _entry_name(item))
+        return (primary, _entry_name(item))
 
     return key
 
 
-def _entry_name(kind: str, item: Path | SourceFile) -> str:
-    if kind == "dir":
+def _entry_name(item: Path | SourceFile) -> str:
+    if isinstance(item, Path):
         return item.name.casefold()
     return item.path.name.casefold()
 
@@ -67,13 +69,13 @@ class FileTreeView(SiftDataTableView):
     never mutates the engine itself.
     """
 
-    COLUMNS = [
+    COLUMNS: ClassVar[list[tuple[str, str, int | None]]] = [
         ("Files", "name", None),
         ("Length", "length", 15),
         ("Modified", "mtime", 17),
     ]
 
-    BINDINGS = [
+    BINDINGS: ClassVar[list[Binding | tuple[str, str] | tuple[str, str, str]]] = [
         Binding("enter", "select_cursor", "Select", show=False),
     ]
 
@@ -94,9 +96,7 @@ class FileTreeView(SiftDataTableView):
         cursor_target_key: str | None = None,
     ) -> None:
         self._engine = engine
-        prev_key = (
-            cursor_target_key if cursor_target_key is not None else self._current_key()
-        )
+        prev_key = cursor_target_key if cursor_target_key is not None else self._current_key()
         prev_row = self.cursor_row if self.row_count else 0
         prev_scroll = self.scroll_y
 
@@ -117,7 +117,8 @@ class FileTreeView(SiftDataTableView):
 
         def emit_file(prefix: str, f: SourceFile) -> None:
             key = f"file:{f.identity}"
-            selected = engine.selection.is_selected(f)
+            selection = engine.selection
+            selected = selection.is_selected(f) if selection is not None else False
             style = "bold" if selected else "dim"
             text = Text()
             text.append(prefix, style="dim")
@@ -135,7 +136,7 @@ class FileTreeView(SiftDataTableView):
             for i, (kind, item) in enumerate(entries):
                 is_last = i == len(entries) - 1
                 branch = "└── " if is_last else "├── "
-                if kind == "dir":
+                if isinstance(item, Path):
                     emit(prefix, item, branch)
                     if item in self._expanded:
                         walk(item, prefix + ("    " if is_last else "│   "))
@@ -177,8 +178,10 @@ class FileTreeView(SiftDataTableView):
                 max_scroll = max(0, self.virtual_size.height - self.size.height)
                 try:
                     self.move_cursor(row=clamped, column=0, animate=False, scroll=False)
-                    self.scroll_to(y=min(max(0, clamped - viewport_offset), max_scroll), animate=False)
-                except Exception:
+                    self.scroll_to(
+                        y=min(max(0, clamped - viewport_offset), max_scroll), animate=False
+                    )
+                except Exception:  # noqa: BLE001, S110 -- cursor sync is best-effort during row updates
                     pass
 
     def refresh_markers(self, engine: SiftEngine) -> None:
@@ -186,33 +189,39 @@ class FileTreeView(SiftDataTableView):
         dir_counts_count = 0
         file_count = 0
         dir_count = 0
-        with log_phase("tree.refresh_markers.batch", logger, {"rows": len(self._row_keys)}):
-            with self._update_scope():
-                with log_phase("tree.refresh_markers.loop", logger):
-                    for key, (kind, item) in self._row_keys.items():
-                        prefix = self._row_prefixes.get(key, "")
-                        if kind == "file":
-                            selected = engine.selection.is_selected(item)
-                            text = Text()
-                            text.append(prefix, style="dim")
-                            text.append(file_marker(selected), style="bold" if selected else "dim")
-                            text.append(f" {item.path.name}", style="bold" if selected else "dim")
-                            self.update_cell(key, "name", text)
-                            file_count += 1
-                        else:
-                            total, selected = engine.dir_counts(item)
-                            dir_counts_count += 1
-                            style = selection_style(selected, total)
-                            text = Text()
-                            text.append(prefix, style="dim")
-                            text.append(selection_marker(selected, total), style=style)
-                            text.append(f" {item.name or str(item)}/", style=style)
-                            self.update_cell(key, "name", text)
-                            dir_count += 1
-                        update_count += 1
+        with (
+            log_phase("tree.refresh_markers.batch", logger, {"rows": len(self._row_keys)}),
+            self._update_scope(),
+        ):
+            with log_phase("tree.refresh_markers.loop", logger):
+                for key, (kind, item) in self._row_keys.items():
+                    prefix = self._row_prefixes.get(key, "")
+                    if isinstance(item, SourceFile):
+                        selection = engine.selection
+                        selected = selection.is_selected(item) if selection is not None else False
+                        text = Text()
+                        text.append(prefix, style="dim")
+                        text.append(file_marker(selected), style="bold" if selected else "dim")
+                        text.append(f" {item.path.name}", style="bold" if selected else "dim")
+                        self.update_cell(key, "name", text)
+                        file_count += 1
+                    else:
+                        dir_total, dir_selected = engine.dir_counts(item)
+                        dir_counts_count += 1
+                        style = selection_style(dir_selected, dir_total)
+                        text = Text()
+                        text.append(prefix, style="dim")
+                        text.append(selection_marker(dir_selected, dir_total), style=style)
+                        text.append(f" {item.name or str(item)}/", style=style)
+                        self.update_cell(key, "name", text)
+                        dir_count += 1
+                    update_count += 1
             logger.debug(
                 "tree.refresh_markers stats: updates=%d, files=%d, dirs=%d, dir_counts_calls=%d",
-                update_count, file_count, dir_count, dir_counts_count
+                update_count,
+                file_count,
+                dir_count,
+                dir_counts_count,
             )
 
     def _iter_length_cells(self) -> Iterable[tuple[str, int]]:
@@ -228,8 +237,8 @@ class FileTreeView(SiftDataTableView):
         return self._row_keys.get(key, (None, None))
 
     def current_file(self) -> SourceFile | None:
-        kind, item = self.current_kind_and_item()
-        return item if kind == "file" else None
+        _kind, item = self.current_kind_and_item()
+        return item if isinstance(item, SourceFile) else None
 
     def current_extension(self) -> str | None:
         f = self.current_file()
@@ -237,10 +246,10 @@ class FileTreeView(SiftDataTableView):
 
     def toggle_current(self) -> None:
         """Post the appropriate toggle for the current row (x key)."""
-        kind, item = self.current_kind_and_item()
-        if kind == "file":
+        _kind, item = self.current_kind_and_item()
+        if isinstance(item, SourceFile):
             self.post_message(FileToggleRequested(item))
-        elif kind == "dir":
+        elif isinstance(item, Path):
             self.post_message(DirectoryToggleRequested(item))
 
     def collapse_current(self) -> None:
@@ -248,11 +257,11 @@ class FileTreeView(SiftDataTableView):
         if self._engine is None:
             return
         kind, item = self.current_kind_and_item()
-        if kind == "dir" and item in self._expanded:
+        if isinstance(item, Path) and item in self._expanded:
             self._expanded.remove(item)
             self.rebuild(self._engine)
             return
-        if kind is None:
+        if item is None:
             return
         parent_key = self._parent_dir_key(kind, item)
         if parent_key is None:
@@ -272,12 +281,12 @@ class FileTreeView(SiftDataTableView):
             cursor_target_key=f"dir:{self._engine.roots[0]}",
         )
 
-    def _parent_dir_key(self, kind: str, item) -> str | None:
-        if self._engine is None:
+    def _parent_dir_key(self, kind: str | None, item: Path | SourceFile | None) -> str | None:
+        if self._engine is None or item is None:
             return None
-        if kind == "file":
+        if isinstance(item, SourceFile):
             parent = item.path.parent
-        elif kind == "dir":
+        elif isinstance(item, Path):
             parent = item.parent
         else:
             return None
@@ -290,8 +299,8 @@ class FileTreeView(SiftDataTableView):
         """Expand current directory if collapsed (l key)."""
         if self._engine is None:
             return
-        kind, item = self.current_kind_and_item()
-        if kind == "dir" and item not in self._expanded:
+        _kind, item = self.current_kind_and_item()
+        if isinstance(item, Path) and item not in self._expanded:
             self._expanded.add(item)
             self.rebuild(self._engine)
 
@@ -301,15 +310,15 @@ class FileTreeView(SiftDataTableView):
         """Enter (or double-click): expand/collapse directory, toggle file."""
         if event.data_table is not self:
             return
-        kind, item = self.current_kind_and_item()
-        if kind == "dir":
+        _kind, item = self.current_kind_and_item()
+        if isinstance(item, Path):
             if item in self._expanded:
                 self._expanded.remove(item)
             else:
                 self._expanded.add(item)
             if self._engine is not None:
                 self.rebuild(self._engine)
-        elif kind == "file":
+        elif isinstance(item, SourceFile):
             self.post_message(FileToggleRequested(item))
 
     def on_data_table_header_selected(self, event: DataTable.HeaderSelected) -> None:

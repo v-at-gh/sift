@@ -16,6 +16,51 @@ on:
   workflow_dispatch:
 
 jobs:
+  lint:
+    name: Lint
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    container:
+      image: docker.gitea.com/runner-images:ubuntu-26.04
+      volumes:
+        - know-ci-uv-cache:/root/.cache/uv
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+          cache-local-path: /root/.cache/uv
+          prune-cache: false
+          cache-dependency-glob: |
+            **/pyproject.toml
+            **/uv.lock
+          python-version: "3.12"
+      - run: uv sync --locked --all-groups --extra kotlin
+      - run: uv run ruff check src/ tests/
+      - run: uv run ruff format --check src/ tests/
+
+  mypy:
+    name: Type check (mypy)
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    container:
+      image: docker.gitea.com/runner-images:ubuntu-26.04
+      volumes:
+        - know-ci-uv-cache:/root/.cache/uv
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+          cache-local-path: /root/.cache/uv
+          prune-cache: false
+          cache-dependency-glob: |
+            **/pyproject.toml
+            **/uv.lock
+          python-version: "3.12"
+      - run: uv sync --locked --all-groups --extra kotlin
+      - run: uv run mypy src/sift tests
+
   test:
     name: Python ${{ matrix.python-version }}
     runs-on: ubuntu-26.04

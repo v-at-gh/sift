@@ -4,8 +4,10 @@ from pathlib import Path
 
 import pytest
 from textual.app import App, ComposeResult
-from textual.widgets import TabbedContent
+from textual.coordinate import Coordinate
+from textual.widgets.data_table import ColumnKey
 
+from sift.core import SourceFile
 from sift.engine import ScanOptions, SiftEngine
 from sift.tui import SiftApp
 from sift.tui.messages import (
@@ -13,7 +15,7 @@ from sift.tui.messages import (
     DirectoryToggleRequested,
     FileToggleRequested,
 )
-from sift.tui.widgets import FileTreeView
+from sift.tui.widgets import FileTreeView, ViewHost
 
 
 class _Host(App):
@@ -85,7 +87,6 @@ async def test_expand_collapse_preserves_cursor(engine: SiftEngine) -> None:
         # move to first child
         tree.move_cursor(row=1, column=0, animate=False, scroll=False)
         await pilot.pause()
-        chosen = tree.current_key()
         tree.collapse_current()  # move to root row first? No — cursor is on child
         # Actually cursor is on child; collapse_current does nothing. Let's move to root.
         tree.move_cursor(row=0, column=0, animate=False, scroll=False)
@@ -171,7 +172,7 @@ async def test_refresh_markers_updates_labels(engine: SiftEngine) -> None:
         engine.toggle_file(f)
         tree.refresh_markers(engine)
         await pilot.pause()
-        cell = tree.get_cell_at((1, 0))
+        cell = tree.get_cell_at(Coordinate(1, 0))
         assert cell.plain.startswith("├── ●")
 
 
@@ -182,7 +183,7 @@ async def test_set_human_sizes(engine: SiftEngine) -> None:
         tree = app.query_one(FileTreeView)
         tree.set_human_sizes(True)
         await pilot.pause()
-        assert tree.columns["length"].width == 9
+        assert tree.columns[ColumnKey("length")].width == 9
 
 
 async def test_preview_from_each_tab(
@@ -197,7 +198,7 @@ async def test_preview_from_each_tab(
         for _ in range(20):
             await pilot.pause(0.05)
 
-        tabs = app.query_one("#views", TabbedContent)
+        view_host = app.query_one(ViewHost)
 
         # Tree tab: expand root, then move to a file (a.py is first child)
         await pilot.press("1")
@@ -208,7 +209,7 @@ async def test_preview_from_each_tab(
         await pilot.pause()
         await pilot.press("o")
         await pilot.pause()
-        assert tabs.active == "preview-tab"
+        assert view_host.current_active_view() == app.query_one(PreviewPane)
         assert app.query_one(PreviewPane).target is not None
         await pilot.press("o")  # back to tree
         await pilot.pause()
@@ -218,7 +219,7 @@ async def test_preview_from_each_tab(
         await pilot.pause()
         await pilot.press("o")
         await pilot.pause()
-        assert tabs.active == "preview-tab"
+        assert view_host.current_active_view() == app.query_one(PreviewPane)
         assert app.query_one(PreviewPane).target is not None
 
 
@@ -257,6 +258,7 @@ async def test_h_on_file_jumps_to_parent(engine: SiftEngine) -> None:
         if target_idx is None:
             pytest.skip("no file rows after expand")
         file_item = tree.current_kind_and_item()[1]
+        assert isinstance(file_item, SourceFile)
         rows_before = tree.row_count
         tree.collapse_current()  # was: pilot.press("h")
         await pilot.pause()
@@ -383,4 +385,3 @@ async def test_rebuild_idempotent_semantics(engine: SiftEngine) -> None:
         await pilot.pause()
         assert tree.row_count == row_count_before
         assert tree.current_key() == key_before
-

@@ -48,7 +48,7 @@ def selection_style(selected: int, total: int) -> str:
 
 
 def styled_selection_row(circle: str, label: str, style: str) -> Text:
-    return Text(f"{circle} {label}", style=style or None)
+    return Text(f"{circle} {label}", style=style or "")
 
 
 def styled_extension_row(

@@ -1,7 +1,6 @@
 # tests/test_tui_actions.py
 from __future__ import annotations
 
-import pytest
 from textual.app import App, ComposeResult
 from textual.widgets import Checkbox
 

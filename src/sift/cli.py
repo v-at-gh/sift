@@ -25,9 +25,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         description="SIFT -- SIFT's Interactive File Trawler. Concatenate selected source files."
     )
-    parser.add_argument(
-        "directories", nargs="*", metavar="DIR", help="source directories"
-    )
+    parser.add_argument("directories", nargs="*", metavar="DIR", help="source directories")
     parser.add_argument(
         "-o",
         "--output",
@@ -35,16 +33,10 @@ def build_parser() -> argparse.ArgumentParser:
         help="output file; required unless --stdout or --dry-run is requested",
     )
     modes = parser.add_mutually_exclusive_group()
-    modes.add_argument(
-        "--dry-run", action="store_true", help="list matching files only"
-    )
+    modes.add_argument("--dry-run", action="store_true", help="list matching files only")
     modes.add_argument("--stdout", action="store_true", help="write the dump to stdout")
-    parser.add_argument(
-        "--exclude", action="append", default=None, metavar="GLOB[,GLOB...]"
-    )
-    parser.add_argument(
-        "--exclude-dir", action="append", default=None, metavar="GLOB[,GLOB...]"
-    )
+    parser.add_argument("--exclude", action="append", default=None, metavar="GLOB[,GLOB...]")
+    parser.add_argument("--exclude-dir", action="append", default=None, metavar="GLOB[,GLOB...]")
     parser.add_argument(
         "--include",
         action="append",
@@ -107,9 +99,7 @@ def _validate_mode(parser: argparse.ArgumentParser, args: argparse.Namespace) ->
         parser.error("--force requires --restore")
     if args.restore is not None:
         if args.output or args.stdout or args.dry_run:
-            parser.error(
-                "--restore cannot be combined with --output/--stdout/--dry-run"
-            )
+            parser.error("--restore cannot be combined with --output/--stdout/--dry-run")
         return
     if not args.directories:
         parser.error("at least one source directory is required (or use --restore)")
@@ -250,7 +240,8 @@ def _write_dump(
         sys.stdout.flush()
         print(f"Wrote {result.written} file(s) to stdout", file=sys.stderr)
     else:
-        assert output_path is not None
+        if output_path is None:
+            raise AssertionError("output_path must be set unless use_stdout is true")
         result = engine.write_dump(files, output_path, options)
         print(f"Wrote {result.written} file(s) to {output_path}", file=sys.stderr)
     for err in result.errors:

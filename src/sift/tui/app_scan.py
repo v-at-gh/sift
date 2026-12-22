@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from pathlib import Path
+from typing import TYPE_CHECKING, Any
 
 from textual import work
 from textual.widgets import Input, Static
@@ -11,6 +12,10 @@ from ..core import SourceFile
 from ..engine import ScanOptions, SiftEngine
 from .widgets import ActionsPane, ExtensionsPane, LogPane
 from .widgets.base import validate_column_spec
+
+if TYPE_CHECKING:
+    from ..config import SiftConfig
+    from .widgets.base import FileView
 
 
 def default_output_path(roots: list[Path]) -> str:
@@ -21,10 +26,25 @@ def default_output_path(roots: list[Path]) -> str:
 
 
 class ScanMixin:
+    if TYPE_CHECKING:
+        _config: SiftConfig
+        engine: SiftEngine | None
+        file_views: list[FileView]
+
+        def call_from_thread(self, *args: Any, **kwargs: Any) -> Any: ...
+
+        def notify(self, *args: Any, **kwargs: Any) -> Any: ...
+
+        def query_one(self, *args: Any, **kwargs: Any) -> Any: ...
+
+        def _invalidate_views(self) -> None: ...
+
+        def _refresh_selection_labels(self) -> None: ...
+
+        def _update_summary(self) -> None: ...
+
     @work(thread=True, exclusive=True, name="scan-files")
-    def _scan_worker(
-        self, roots, include, exclude, exclude_dirs, cache_path, use_cache
-    ):
+    def _scan_worker(self, roots, include, exclude, exclude_dirs, cache_path, use_cache):
         try:
             engine = SiftEngine(roots, cache_path=cache_path, use_cache=use_cache)
             engine.scan(ScanOptions(include, exclude, exclude_dirs))
@@ -35,9 +55,7 @@ class ScanMixin:
 
     def _scan_failed(self, message: str) -> None:
         self.query_one("#title-bar", Static).update(f"Scan failed: {message}")
-        self.query_one("#status", Static).update(
-            "Could not scan the source directories."
-        )
+        self.query_one("#status", Static).update("Could not scan the source directories.")
         self.query_one(LogPane).log_message(f"scan failed: {message}", level="error")
         self.notify(message, title="Scan error", severity="error", timeout=8)
 
@@ -48,7 +66,7 @@ class ScanMixin:
         )
         self.query_one(ExtensionsPane).rebuild(engine)
         for view in self.file_views:
-            view_key = view.id.removeprefix("file-")
+            view_key = (view.id or "").removeprefix("file-")
             if view_key in self._config.views:
                 cfg_cols = self._config.views[view_key].columns
                 if cfg_cols:
@@ -62,7 +80,7 @@ class ScanMixin:
             self.file_views[0].focus()
 
     def _toggle_extension(self, ext: str) -> None:
-        if self.engine is None:
+        if self.engine is None or self.engine.view is None:
             return
         new_state = not self.engine.view.is_extension_enabled(ext)
         self.engine.set_extension_visible(ext, new_state)
@@ -86,6 +104,8 @@ class ScanMixin:
         self.notify(f"{mode.capitalize()}: {n} file(s)", timeout=3)
 
     def _toggle_file(self, source_file: SourceFile) -> None:
+        if self.engine is None:
+            return
         try:
             self.engine.toggle_file(source_file)
         except RuntimeError:

@@ -2,10 +2,15 @@
 
 from __future__ import annotations
 
+import logging
+
 from textual.widgets import TextArea
 
 from ...core import SourceFile, is_binary
+from ...logging_utils import TRACE, log_phase, trace
 from ..format import MAX_PREVIEW_SIZE, format_size
+
+logger = logging.getLogger("sift.tui")
 
 
 class PreviewPane(TextArea):
@@ -34,28 +39,54 @@ class PreviewPane(TextArea):
         if source_file is self._target:
             return
         self._target = source_file
-        self._apply()
+        rel = source_file.relative_path if source_file else ""
+        size = source_file.size if source_file else 0
+        with log_phase("preview.load", logger, {"path": rel, "size": size}, level=TRACE):
+            self._apply()
 
     def _apply(self) -> None:
         f = self._target
         if f is None:
             self.load_text("")
             return
-        if is_binary(f.path):
-            self.load_text(f"[Binary file: {format_size(f.size, False).strip()}]")
-            return
-        if f.size > MAX_PREVIEW_SIZE:
-            self.load_text(
-                f"[Preview disabled: file is {format_size(f.size, False).strip()}, "
-                f"larger than {format_size(MAX_PREVIEW_SIZE, False).strip()}]"
-            )
-            return
+
+        rel = f.relative_path
+        outcome = "loaded"
+
         try:
-            text = f.path.read_text(encoding="utf-8", errors="replace")
+            with log_phase("preview.is_binary", logger, {"path": rel}, level=TRACE):
+                is_bin = is_binary(f.path)
+            if is_bin:
+                outcome = "skipped-binary"
+                self.load_text(f"[Binary file: {format_size(f.size, False).strip()}]")
+                trace(logger, "preview.load outcome=%s path=%s size=%s", outcome, rel, f.size)
+                return
+
+            with log_phase(
+                "preview.size_check", logger, {"path": rel, "size": f.size}, level=TRACE
+            ):
+                too_large = f.size > MAX_PREVIEW_SIZE
+            if too_large:
+                outcome = "skipped-size"
+                self.load_text(
+                    f"[Preview disabled: file is {format_size(f.size, False).strip()}, "
+                    f"larger than {format_size(MAX_PREVIEW_SIZE, False).strip()}]"
+                )
+                trace(logger, "preview.load outcome=%s path=%s size=%s", outcome, rel, f.size)
+                return
+
+            with log_phase("preview.read_text", logger, {"path": rel, "size": f.size}, level=TRACE):
+                text = f.path.read_text(encoding="utf-8", errors="replace")
+            self.load_text(text)
+            trace(logger, "preview.load outcome=%s path=%s size=%s", outcome, rel, f.size)
         except OSError as exc:
+            outcome = "error"
             self.load_text(f"[Cannot read {f.path}: {exc}]")
-            return
-        self.load_text(text)
+            trace(logger, "preview.load outcome=%s path=%s size=%s", outcome, rel, f.size)
+        except Exception:
+            outcome = "error"
+            trace(logger, "preview.load outcome=%s path=%s size=%s", outcome, rel, f.size)
+            raise
 
     def toggle_soft_wrap(self) -> None:
         """Flip line wrapping on/off. State persists across ``load()`` calls."""

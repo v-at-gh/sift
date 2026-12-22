@@ -46,12 +46,8 @@ async def test_tui_mixed_selection_applies_each_operation_to_supported_files(
 ) -> None:
     root = tmp_path / "src"
     root.mkdir()
-    (root / "sample.py").write_text(
-        '"""module docs"""\n# remove me\nvalue = 1\n', encoding="utf-8"
-    )
-    (root / "sample.json").write_text(
-        '{\n  "key": "keep  spaces"\n}\n', encoding="utf-8"
-    )
+    (root / "sample.py").write_text('"""module docs"""\n# remove me\nvalue = 1\n', encoding="utf-8")
+    (root / "sample.json").write_text('{\n  "key": "keep  spaces"\n}\n', encoding="utf-8")
     (root / "sample.txt").write_text("  plain text\n", encoding="utf-8")
     app = SiftApp([root])
     output = tmp_path / "mixed.sift.txt"

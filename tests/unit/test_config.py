@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import tomllib
 from pathlib import Path
 
 import pytest
@@ -16,7 +17,7 @@ def _write_user_config(home: Path, text: str) -> None:
 def test_default_presets_is_none(isolated_home: Path) -> None:
     cfg = load_config()
     assert cfg.scan.presets is None
-    inc, exc, dirs = resolve_scan(cfg.scan)
+    inc, _exc, dirs = resolve_scan(cfg.scan)
     assert inc == []
     assert dirs  # base preset applied
 
@@ -128,3 +129,65 @@ def test_apply_scan_cli_overrides_comma_splits() -> None:
         exclude_dirs=None,
     )
     assert cfg.scan.include == ["*.py", "*.pyi"]
+
+
+def test_save_view_columns_creates_new_file(tmp_path: Path) -> None:
+    from sift.config import save_view_columns
+
+    target = tmp_path / ".sift.toml"
+    save_view_columns({"table": ["name", "mtime"]}, path=target)
+    assert target.is_file()
+    with target.open("rb") as f:
+        data = tomllib.load(f)
+    assert data["views"]["table"]["columns"] == ["name", "mtime"]
+
+
+def test_save_view_columns_preserves_comments(tmp_path: Path) -> None:
+    from sift.config import save_view_columns
+
+    target = tmp_path / ".sift.toml"
+    target.write_text(
+        '# This is a comment\n[scan]\nroots = ["."]\n\n[views.table]\ncolumns = ["name"]\n',
+        encoding="utf-8",
+    )
+    save_view_columns({"table": ["name", "length"]}, path=target)
+    content = target.read_text(encoding="utf-8")
+    assert "# This is a comment" in content
+    assert 'roots = ["."]' in content
+    with target.open("rb") as f:
+        data = tomllib.load(f)
+    assert data["views"]["table"]["columns"] == ["name", "length"]
+
+
+def test_save_view_columns_preserves_unknown_sections(tmp_path: Path) -> None:
+    from sift.config import save_view_columns
+
+    target = tmp_path / ".sift.toml"
+    target.write_text(
+        '[custom]\nsetting = "value"\n\n[views.table]\ncolumns = ["name"]\n',
+        encoding="utf-8",
+    )
+    save_view_columns({"table": ["name", "size"]}, path=target)
+    with target.open("rb") as f:
+        data = tomllib.load(f)
+    assert data["custom"]["setting"] == "value"
+    assert data["views"]["table"]["columns"] == ["name", "size"]
+
+
+def test_save_view_columns_round_trip(tmp_path: Path) -> None:
+    from sift.config import save_view_columns
+
+    target = tmp_path / ".sift.toml"
+    save_view_columns({"table": ["name", "mtime", "length"]}, path=target)
+    cfg = load_config(cwd=tmp_path)
+    assert cfg.views["table"].columns == ["name", "mtime", "length"]
+
+
+def test_save_view_columns_corrupted_file(tmp_path: Path) -> None:
+    from sift.config import save_view_columns
+
+    target = tmp_path / ".sift.toml"
+    target.write_text("invalid [[ toml syntax", encoding="utf-8")
+    with pytest.raises(ValueError, match="cannot parse existing TOML"):
+        save_view_columns({"table": ["name"]}, path=target)
+    assert target.read_text(encoding="utf-8") == "invalid [[ toml syntax"

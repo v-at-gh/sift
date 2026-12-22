@@ -15,12 +15,16 @@ without ``**`` the behaviour is identical.
 from __future__ import annotations
 
 import fnmatch
+import logging
 import re
+from collections.abc import Iterable
 from dataclasses import dataclass, field
 from functools import lru_cache
-from typing import Iterable
 
 from .core import SourceFile
+from .logging_utils import log_phase
+
+logger = logging.getLogger("sift.filters")
 
 # --- expression parsing ---
 
@@ -69,9 +73,7 @@ def filter_matches(
     rel = source_file.relative_path
     if excludes and _matches_any(name, rel, excludes):
         return False
-    if includes and not _matches_any(name, rel, includes):
-        return False
-    return True
+    return not (includes and not _matches_any(name, rel, includes))
 
 
 def _matches_any(name: str, relative: str, patterns: Iterable[str]) -> bool:
@@ -167,12 +169,16 @@ class ViewQuery:
             self.enabled_extensions = set(self.all_extensions)
 
     @classmethod
-    def from_files(cls, files: Iterable[SourceFile]) -> "ViewQuery":
+    def from_files(cls, files: Iterable[SourceFile]) -> ViewQuery:
         exts = sorted({f.extension for f in files}, key=_extension_sort_key)
         return cls(all_extensions=exts)
 
     def set_patterns(self, expr: str) -> None:
-        self.includes, self.excludes = parse_filter_expression(expr)
+        fields: dict[str, str | int] = {"expr": expr if len(expr) <= 80 else f"{expr[:77]}..."}
+        with log_phase("view_filter.parse", logger, fields):
+            self.includes, self.excludes = parse_filter_expression(expr)
+            fields["n_includes"] = len(self.includes)
+            fields["n_excludes"] = len(self.excludes)
 
     def set_extension_enabled(self, ext: str, enabled: bool) -> None:
         if enabled:

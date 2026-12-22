@@ -1,10 +1,10 @@
 """Stable transformation API with implementations grouped by language/format."""
 
-from .common import blank_comment_byte_spans, blank_comment_spans
 from .c_style import (
     C_STYLE_COMMENT_OPTIONS,
     remove_c_style_comments,
 )
+from .common import blank_comment_byte_spans, blank_comment_spans
 from .dispatch import (
     TRANSFORM_OPERATIONS,
     operation_support_reason,

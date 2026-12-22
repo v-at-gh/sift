@@ -51,7 +51,7 @@ Both `FileTreeView` and `FileTableView` inherit from `SiftDataTableView` (`src/s
 ### Configurable View Columns & Settings Screen
 - **Config Schema**: Views can be configured in `.sift.toml` or `siftrc.toml` under `[views.<view_key>]` sections (e.g., `[views.table]` with `columns = ["name", "mtime", "length", "ctime"]`).
 - **Settings Screen**: Pressing `ctrl+,` opens `SettingsModalScreen`, allowing interactive reordering (Up/Down) and visibility toggling of columns per view with live-apply and Cancel rollback.
-- **Session-Only Persistence (v1)**: Column reordering and visibility changes apply live for the active session; no TOML write-back is performed in v1.
+- **Persistent Persistence**: Clicking Apply on the Settings screen persists column orders and visibility settings to the nearest project `.sift.toml` (if present) or user configuration (`siftrc.toml`) using `tomlkit`, preserving existing file comments, document structure, and unknown sections. Clicking Cancel rolls back changes.
 
 ### Adding a New File View
 1. Create a widget subclassing `SiftDataTableView` and conforming to the `FileView` Protocol.

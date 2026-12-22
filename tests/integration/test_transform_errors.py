@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from sift import cli
+import sift.cli as cli
 from sift.core import SourceFile, write_dump_stream
 from sift.markers import iter_dump_files
 
@@ -41,7 +41,19 @@ def test_transform_syntax_errors_are_reported_per_file(
     source_file = SourceFile(path=path, root=root, relative_path=filename)
     output = io.StringIO()
 
-    result = write_dump_stream([source_file], output, **options)
+    remove_comments = options.get("remove_comments", False)
+    remove_docs = options.get("remove_docs", False)
+    compact_json = options.get("compact_json_files", options.get("compact_json", False))
+    strip_leading_whitespace = options.get("strip_leading_whitespace", False)
+
+    result = write_dump_stream(
+        [source_file],
+        output,
+        remove_comments=remove_comments,
+        remove_docs=remove_docs,
+        compact_json_files=compact_json,
+        strip_leading_whitespace=strip_leading_whitespace,
+    )
 
     assert result.written == 1
     assert len(result.errors) == 1
@@ -119,12 +131,8 @@ def test_cli_mixed_file_types_warns_and_writes_supported_operations(
 ) -> None:
     root = tmp_path / "source"
     root.mkdir()
-    (root / "sample.py").write_text(
-        '"""module docs"""\n# remove me\nvalue = 1\n', encoding="utf-8"
-    )
-    (root / "sample.json").write_text(
-        '{\n  "key": "keep  spaces"\n}\n', encoding="utf-8"
-    )
+    (root / "sample.py").write_text('"""module docs"""\n# remove me\nvalue = 1\n', encoding="utf-8")
+    (root / "sample.json").write_text('{\n  "key": "keep  spaces"\n}\n', encoding="utf-8")
     output = tmp_path / "mixed.sift.txt"
 
     result = cli.main(

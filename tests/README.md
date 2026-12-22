@@ -22,6 +22,14 @@ uv run pytest -m integration
 uv run pytest -m tui
 ```
 
+## Type checking
+
+The test suite is fully type-checked using mypy:
+
+```bash
+uv run mypy tests
+```
+
 The dev group declares `pytest` and `pytest-asyncio` (`pyproject.toml:19-20`).
 
 Async tests use `asyncio_mode = "auto"` and the Textual test pilot. The configuration is in `pyproject.toml:29-38`; tests start apps with `async with app.run_test() as pilot` and wait for workers with `await pilot.pause()` (`tui/test_tui_smoke.py`).
@@ -78,6 +86,8 @@ This table names the test files that exercise each implementation area.
 | `tui/format.py` | `tui/test_tui_format.py` | Selection circles/styles, date formatting, and size formatting. |
 | `tui/widgets/log_pane.py` | `tui/test_tui_log_pane.py` | Widget/file logging, error count, and handler behavior. |
 | `tui/widgets/preview.py` | `tui/test_tui_preview.py` | File loading, binary/size messages, target changes, and wrapping. |
+| `logging_utils.py` | `unit/test_logging_utils.py`, `tui/test_tui_file_read_logging.py` | Trace logging level, file read logging, logger initialization, and debug flags. |
+| Configurable columns & settings modal | `tui/test_tui_settings_and_columns.py` | Interactive column reordering, toggling, TOML persistence (`save_view_columns`), and cancel/apply behavior. |
 | App integration | `tui/test_tui_smoke.py` | App startup, tabs, preview flow, CLI filter use, and preview wrapping. |
 
 ## Adding a test

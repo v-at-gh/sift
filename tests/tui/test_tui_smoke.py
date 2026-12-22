@@ -1,8 +1,11 @@
-import pytest
 from pathlib import Path
-from textual.widgets import Input, Label, TabbedContent
+
+import pytest
+from textual.widgets import Input, Label
+
 from sift.tui import SiftApp
-from sift.tui.widgets import PreviewPane
+from sift.tui.widgets import PreviewPane, ViewHost
+from tests.helpers import engine_of
 
 
 @pytest.mark.asyncio
@@ -22,9 +25,7 @@ async def test_app_starts_and_renders(sample_tree: Path, isolated_home: Path) ->
         await pilot.pause()
 
 
-async def test_app_renders_and_switches_tabs(
-    sample_tree: Path, isolated_home: Path
-) -> None:
+async def test_app_renders_and_switches_tabs(sample_tree: Path, isolated_home: Path) -> None:
     app = SiftApp([sample_tree])
     async with app.run_test(size=(120, 40)) as pilot:
         for _ in range(20):
@@ -62,7 +63,7 @@ async def test_preview_from_each_tab(
         for _ in range(20):
             await pilot.pause(0.05)
 
-        tabs = app.query_one("#views", TabbedContent)
+        view_host = app.query_one(ViewHost)
         preview = app.query_one(PreviewPane)
 
         # From tree tab
@@ -74,9 +75,9 @@ async def test_preview_from_each_tab(
         await pilot.pause()
         await pilot.press("o")
         await pilot.pause()
-        assert tabs.active == "preview-tab"
+        assert view_host.current_active_view() == preview
         # If child is a file, preview has content; if dir, target is None but no crash
-        assert tabs.active == "preview-tab"
+        assert view_host.current_active_view() == preview
 
         # Back to tree, then table
         await pilot.press("1")
@@ -85,7 +86,7 @@ async def test_preview_from_each_tab(
         await pilot.pause()
         await pilot.press("o")
         await pilot.pause()
-        assert tabs.active == "preview-tab"
+        assert view_host.current_active_view() == preview
         assert preview.target is not None  # cursor is on a file in table
 
 
@@ -144,7 +145,7 @@ async def test_filter_events_update_matches_and_selection(
 
         selection_filter.focus()
         await pilot.press("enter")
-        assert len(app.engine.selected_files()) == 4
+        assert len(engine_of(app).selected_files()) == 4
 
 
 async def test_w_toggles_preview_wrap_when_focused(
@@ -181,8 +182,9 @@ async def test_dump_ignores_disabled_checkbox(
     tmp_path: Path,
 ) -> None:
     """Regression: disabled-but-checked must not be passed to write_dump."""
-    from sift.tui.widgets import ActionsPane
     from textual.widgets import Checkbox
+
+    from sift.tui.widgets import ActionsPane
 
     app = SiftApp([sample_tree])
     async with app.run_test(size=(120, 40)) as pilot:
@@ -197,7 +199,160 @@ async def test_dump_ignores_disabled_checkbox(
         cb.disabled = True
 
         # Select a .py file and build dump
-        app.engine.apply_selection("replace", "*.py")
+        engine_of(app).apply_selection("replace", "*.py")
         # Dump options should have compact_json_files=False
         opts = app._build_effective_dump_options()
         assert opts.compact_json_files is False
+
+
+async def test_tree_l_key_expands_directory(sample_tree: Path, isolated_home: Path) -> None:
+    from sift.tui.widgets import FileTreeView
+
+    app = SiftApp([sample_tree])
+    async with app.run_test(size=(120, 40)) as pilot:
+        for _ in range(20):
+            await pilot.pause(0.05)
+        await pilot.press("1")
+        await pilot.pause()
+        tree = app.query_one(FileTreeView)
+        assert tree.row_count == 1
+        await pilot.press("l")
+        await pilot.pause()
+        assert tree.row_count > 1
+
+
+async def test_tree_h_key_collapses_directory(sample_tree: Path, isolated_home: Path) -> None:
+    from sift.tui.widgets import FileTreeView
+
+    app = SiftApp([sample_tree])
+    async with app.run_test(size=(120, 40)) as pilot:
+        for _ in range(20):
+            await pilot.pause(0.05)
+        await pilot.press("1")
+        await pilot.pause()
+        tree = app.query_one(FileTreeView)
+        await pilot.press("l")
+        await pilot.pause()
+        assert tree.row_count > 1
+        await pilot.press("h")
+        await pilot.pause()
+        assert tree.row_count == 1
+
+
+async def test_tree_h_on_file_jumps_to_parent(sample_tree: Path, isolated_home: Path) -> None:
+    app = SiftApp([sample_tree])
+    async with app.run_test(size=(120, 40)) as pilot:
+        for _ in range(20):
+            await pilot.pause(0.05)
+        await pilot.press("1")
+        await pilot.pause()
+        await pilot.press("l")
+        await pilot.pause()
+        await pilot.press("down")
+        await pilot.pause()
+        await pilot.press("h")
+        await pilot.pause()
+
+
+async def test_tree_shift_h_collapses_all(sample_tree: Path, isolated_home: Path) -> None:
+    app = SiftApp([sample_tree])
+    async with app.run_test(size=(120, 40)) as pilot:
+        for _ in range(20):
+            await pilot.pause(0.05)
+        await pilot.press("1")
+        await pilot.pause()
+        await pilot.press("l")
+        await pilot.pause()
+        await pilot.press("H")
+        await pilot.pause()
+
+
+async def test_tree_enter_on_dir_expands(sample_tree: Path, isolated_home: Path) -> None:
+    from sift.tui.widgets import FileTreeView
+
+    app = SiftApp([sample_tree])
+    async with app.run_test(size=(120, 40)) as pilot:
+        for _ in range(20):
+            await pilot.pause(0.05)
+        await pilot.press("1")
+        await pilot.pause()
+        tree = app.query_one(FileTreeView)
+        assert tree.row_count == 1
+        await pilot.press("enter")
+        await pilot.pause()
+        assert tree.row_count > 1
+
+
+async def test_tree_j_k_move_cursor(sample_tree: Path, isolated_home: Path) -> None:
+    from sift.tui.widgets import FileTreeView
+
+    app = SiftApp([sample_tree])
+    async with app.run_test(size=(120, 40)) as pilot:
+        for _ in range(20):
+            await pilot.pause(0.05)
+        await pilot.press("1")
+        await pilot.pause()
+        await pilot.press("l")
+        await pilot.pause()
+        tree = app.query_one(FileTreeView)
+        r0 = tree.cursor_row
+        await pilot.press("j")
+        await pilot.pause()
+        assert tree.cursor_row == r0 + 1
+        await pilot.press("k")
+        await pilot.pause()
+        assert tree.cursor_row == r0
+
+
+async def test_selection_x_on_file_toggles(sample_tree: Path, isolated_home: Path) -> None:
+    app = SiftApp([sample_tree])
+    async with app.run_test(size=(120, 40)) as pilot:
+        for _ in range(20):
+            await pilot.pause(0.05)
+        await pilot.press("1")
+        await pilot.pause()
+        await pilot.press("l")
+        await pilot.pause()
+        await pilot.press("down")
+        await pilot.pause()
+        await pilot.press("x")
+        await pilot.pause()
+        eng = engine_of(app)
+        assert eng.selection is not None
+        assert eng.selection.selected_count() == 1
+        await pilot.press("x")
+        await pilot.pause()
+        assert eng.selection.selected_count() == 0
+
+
+async def test_selection_filter_replace_applies(sample_tree: Path, isolated_home: Path) -> None:
+    app = SiftApp([sample_tree])
+    async with app.run_test(size=(120, 40)) as pilot:
+        for _ in range(20):
+            await pilot.pause(0.05)
+        eng = engine_of(app)
+        assert eng.selection is not None
+        eng.apply_selection("replace", "*.py")
+        assert eng.selection.selected_count() > 0
+
+
+async def test_dump_only_selected_files(
+    sample_tree: Path, isolated_home: Path, tmp_path: Path
+) -> None:
+    app = SiftApp([sample_tree])
+    output = tmp_path / "dump.txt"
+    async with app.run_test(size=(120, 40)) as pilot:
+        for _ in range(20):
+            await pilot.pause(0.05)
+        eng = engine_of(app)
+        eng.apply_selection("replace", "a.py")
+        selected = list(eng.selected_files())
+        app._on_dump_path(output, selected)
+        for _ in range(40):
+            if output.exists():
+                break
+            await pilot.pause(0.05)
+        assert output.exists()
+        content = output.read_text(encoding="utf-8")
+        assert "a.py" in content or "print('a')" in content
+        assert "b.py" not in content

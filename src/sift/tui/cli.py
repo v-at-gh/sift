@@ -4,18 +4,16 @@ from __future__ import annotations
 
 import argparse
 import os
-from pathlib import Path
+
+from sift.logging_utils import setup_debug_logging
 
 from ..config import apply_scan_cli_overrides, load_config
 from ..core import validate_roots
 from .app import SiftApp
-from sift.logging_utils import setup_debug_logging
 
 
 def build_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(
-        description="SIFT -- SIFT's Interactive File Trawler."
-    )
+    parser = argparse.ArgumentParser(description="SIFT -- SIFT's Interactive File Trawler.")
     parser.add_argument(
         "directories",
         nargs="*",
@@ -45,8 +43,11 @@ def build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument(
         "--debug",
-        action="store_true",
-        help="enable file-based debug logging (logs to ~/.cache/sift/sift-debug.log or SIFT_DEBUG_LOG)",
+        nargs="?",
+        const="debug",
+        default=None,
+        metavar="LEVEL",
+        help="Enable debug logging (debug, trace). Logs to ~/.cache/sift/sift-debug.log or SIFT_DEBUG_LOG.",
     )
     return parser
 
@@ -54,9 +55,9 @@ def build_parser() -> argparse.ArgumentParser:
 def main(argv: list[str] | None = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
-    if args.debug:
-        os.environ["SIFT_DEBUG"] = "1"
-    setup_debug_logging()
+    if args.debug is not None:
+        os.environ["SIFT_DEBUG"] = args.debug
+    setup_debug_logging(args.debug)
     try:
         roots = validate_roots(args.directories) if args.directories else None
     except ValueError as exc:

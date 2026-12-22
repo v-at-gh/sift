@@ -5,9 +5,9 @@ from __future__ import annotations
 import fnmatch
 import os
 import stat as _stat
+from collections.abc import Iterable
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Iterable
 
 from ..cache import Cache
 
@@ -210,8 +210,7 @@ def compute_root_prefixes(roots: list[Path]) -> dict[Path, str]:
         if common in roots:
             common = common.parent
         return {
-            r: r.relative_to(common).as_posix() if r != common else r.name or "root"
-            for r in roots
+            r: r.relative_to(common).as_posix() if r != common else r.name or "root" for r in roots
         }
     except ValueError:
         # Fallback for different drives (Windows)

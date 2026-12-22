@@ -3,9 +3,13 @@
 from __future__ import annotations
 
 import logging
+from collections.abc import Iterator
+from contextlib import suppress
 from pathlib import Path
 
 import pytest
+
+from sift.logging_utils import TRACE
 
 
 @pytest.fixture
@@ -56,11 +60,33 @@ def _isolated_sift_logger():
     logger = logging.getLogger("sift")
     yield
     for handler in list(logger.handlers):
-        try:
+        with suppress(Exception):
             handler.close()
-        except Exception:
-            pass
         logger.removeHandler(handler)
+
+
+@pytest.fixture
+def trace_records() -> Iterator[list[logging.LogRecord]]:
+    """Capture TRACE and DEBUG records emitted by sift loggers."""
+    logger = logging.getLogger("sift")
+    old_level = logger.level
+    records: list[logging.LogRecord] = []
+
+    class Collector(logging.Handler):
+        def __init__(self) -> None:
+            super().__init__(level=TRACE)
+
+        def emit(self, record: logging.LogRecord) -> None:
+            records.append(record)
+
+    handler = Collector()
+    logger.setLevel(TRACE)
+    logger.addHandler(handler)
+    try:
+        yield records
+    finally:
+        logger.removeHandler(handler)
+        logger.setLevel(old_level)
 
 
 def pytest_collection_modifyitems(items: list[pytest.Item]) -> None:

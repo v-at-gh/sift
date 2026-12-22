@@ -123,6 +123,10 @@ The engine remains stateful with respect to scan results, not configuration. Cal
 
 `restore_dump` parses all entries, resolves each destination, and rejects a destination outside the target root (`restore.py:22-34`). Unless overwrite is enabled, it finds existing paths and raises before writing any entry (`restore.py:36-42`). It then creates parent directories and writes UTF-8 content (`restore.py:44-47`). `tests/test_restore.py` covers traversal, overwrite refusal, forced replacement, and basic restore.
 
+### `logging_utils.py`
+
+Centralizes logging configuration, trace-level logging (`TRACE` level, `logger.trace()`), and file-based debug logging options (`SIFT_DEBUG`, `SIFT_DEBUG_LOG`) to ensure clean console/screen separation.
+
 ### `cli.py` and `restore_cli.py`
 
 `cli.py` defines the `sift` parser (`cli.py:26-86`), validates mutually exclusive modes and required directories (`cli.py:89-107`), merges config and CLI scan values (`cli.py:143-164`), then scans and emits a dump (`cli.py:118-141`). Its `--restore` path calls the engine restore method (`cli.py:115-125`).
@@ -135,17 +139,19 @@ The engine remains stateful with respect to scan results, not configuration. Cal
 
 The TUI parser accepts roots and repeatable `--include`, `--exclude`, and `--exclude-dir` arguments (`tui/cli.py:13-44`). `main` validates supplied roots, loads config, applies those overrides, and launches `SiftApp` (`tui/cli.py:47-64`). With no positional root, `SiftApp.on_mount` uses configured roots or the current directory (`tui/app.py:125-141`).
 
-### `tui/app.py`
+### `tui/app.py` & Mixin Architecture
 
-`SiftApp.compose` arranges compact one-line filters above the main area. The main area contains the left extensions pane, center tabs, and right actions pane (`tui/app.py:93-121`; `tui/styles.tcss:11-15`). The center tabs are Tree, Table, Preview, and Log. At terminal widths below 80, the app hides Extensions; below 100, it hides Actions (`tui/app.py:137-140`).
+`SiftApp` composes application layout and delegates specialized responsibilities across mixins:
+- `app_scan.py`: Background scan worker execution and initial engine scan setup.
+- `app_actions.py`: Keyboard shortcuts, navigation, pane focus switching, and filter submission.
+- `app_events.py`: Widget event routing, tab activations, view invalidations, and marker refreshes.
+- `app_dump.py`: Dump modal dialog display, transformation validation, overwrite confirmation, and dump writing workers.
 
-The app routes domain messages from widgets to engine operations and refreshes the affected views (`tui/app.py:407-440`, `tui/app.py:456-486`). File and directory toggles update `SiftEngine`; extension toggles update the view query (`tui/app.py:182-189`, `tui/app.py:410-421`, `tui/app.py:481-486`). The app debounces view filtering and match-count refreshes (`tui/app.py:490-525`).
-
-The `DUMP` action snapshots selected files and opens `DumpModalScreen` for the output path (`tui/app.py:547-559`). Existing paths open `OverwriteConfirmationScreen`; confirmation starts the dump worker (`tui/app.py:599-668`, `tui/screens/overwrite.py:15-64`).
+`SiftApp.compose` arranges compact one-line filters above the main area (`tui/styles.tcss:11-15`). The center views host Tree, Table, Selected Files, Preview, and Log panes. At terminal widths below 80, the app hides Extensions; below 100, it hides Actions.
 
 ### `tui/messages.py`
 
-The module defines `FileToggleRequested`, `DirectoryToggleRequested`, `ExtensionToggleRequested`, and `CurrentFileChanged` (`tui/messages.py:23-49`). The file and tree widgets post these requests; the app handles them and updates its engine or preview (`tui/widgets/file_table.py:183-199`, `tui/widgets/file_tree.py:283-289`, `tui/app.py:407-425`). The file currently marked as `upcoming extraction` in the message-module comment is already dispatched by the app. That comment is listed under [Observations and UNKNOWNs](#observations-and-unknowns).
+The module defines `FileToggleRequested`, `DirectoryToggleRequested`, `ExtensionToggleRequested`, and `CurrentFileChanged` (`tui/messages.py:23-49`). The file and tree widgets post these requests; the app handles them and updates its engine or preview (`tui/widgets/file_table.py:183-199`, `tui/widgets/file_tree.py:283-289`, `tui/app.py:407-425`).
 
 ### Widgets
 
@@ -156,6 +162,10 @@ The module defines `FileToggleRequested`, `DirectoryToggleRequested`, `Extension
 `FileTreeView` stores expanded directories and renders root-relative hierarchical rows with `Files`, `Length`, and `Modified` columns (`tui/widgets/file_tree.py:56-89`, `tui/widgets/file_tree.py:93-180`). Its header handler sorts by name, length, or modification time (`tui/widgets/file_tree.py:365-377`). It posts file/directory toggle and current-file messages (`tui/widgets/file_tree.py:283-289`, `tui/widgets/file_tree.py:345-363`).
 
 `FileTableView` shows up to 1000 visible files and has `Files`, `Length`, `Modified`, and `Changed` columns (`tui/widgets/file_table.py:20-29`, `tui/widgets/file_table.py:67-80`, `tui/widgets/file_table.py:109-125`). It sorts by name, size, modification time, or change time and posts a `SortChanged` message when a header is clicked (`tui/widgets/file_table.py:31-37`, `tui/widgets/file_table.py:167-199`).
+
+`SelectedFilesView` (`tui/widgets/selected_files.py`) implements the `FileView` protocol to display only currently selected files, allowing instant row deselects, column sorting, and preview updates.
+
+`ViewHost` (`tui/widgets/view_host.py`) acts as a flexible view container hosting registered `FileView` instances.
 
 `PreviewPane` owns the current target, skips repeated loads of the same `SourceFile`, shows a binary notice or an over-limit notice, and otherwise reads UTF-8 with replacement for invalid byte sequences (`tui/widgets/preview.py:11-17`, `tui/widgets/preview.py:33-58`). The maximum preview size is 512 KiB (`tui/format.py:9`). The `w` binding toggles wrapping (`tui/widgets/preview.py:60-62`, `tui/bindings.py:34-35`).
 
@@ -206,5 +216,4 @@ Dump content is transformed before the per-file markers are written (`core.py:82
 
 ### 7. UNKNOWNs
 
-- Platform-specific timestamp and path semantics beyond this macOS test
-  environment were not exercised.
+- Platform-specific timestamp and path semantics beyond this macOS test environment were not exercised.

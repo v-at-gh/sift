@@ -4,12 +4,12 @@ from __future__ import annotations
 
 import re
 import secrets
-from typing import Iterator
+from collections.abc import Iterator
 
 NONCE_LEN = 8
 
 OPENER_PATTERN = re.compile(
-    r"^<<<SIFT:(?P<path>[^\n]+?)(?::(?P<nonce>[0-9a-f]{%d}))?>>>\r?\n" % NONCE_LEN,
+    rf"^<<<SIFT:(?P<path>[^\n]+?)(?::(?P<nonce>[0-9a-f]{{{NONCE_LEN}}}))?>>>\r?\n",
     re.MULTILINE,
 )
 
