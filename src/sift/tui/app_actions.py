@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from typing import TYPE_CHECKING, Any
+
 from textual.widgets import DataTable, Input
 
 from .screens import SettingsModalScreen
@@ -14,8 +16,26 @@ from .widgets import (
     ViewHost,
 )
 
+if TYPE_CHECKING:
+    from textual.widget import Widget
+
+    from ..engine import SiftEngine
+    from .widgets.base import FileView
+
 
 class ActionsMixin:
+    if TYPE_CHECKING:
+        engine: SiftEngine | None
+        file_views: list[FileView]
+        _human_sizes: bool
+        focused: Widget | None
+
+        def query_one(self, *args: Any, **kwargs: Any) -> Any: ...
+
+        def push_screen(self, *args: Any, **kwargs: Any) -> Any: ...
+
+        def exit(self, *args: Any, **kwargs: Any) -> Any: ...
+
     def action_toggle_help(self) -> None:
         pass
 
@@ -33,8 +53,9 @@ class ActionsMixin:
     def action_toggle_current(self) -> None:
         if isinstance(self.focused, Input):
             return
-        elif hasattr(self.focused, "toggle_current"):
-            self.focused.toggle_current()
+        target = self.focused
+        if target is not None and hasattr(target, "toggle_current"):
+            target.toggle_current()
 
     def action_toggle_units(self) -> None:
         if isinstance(self.focused, Input):
@@ -100,29 +121,17 @@ class ActionsMixin:
         table.move_cursor(row=row, column=0)
 
     def action_tree_left(self) -> None:
-        if (
-            isinstance(self.focused, Input)
-            or not self.focused
-            or self.focused.id != "file-tree"
-        ):
+        if isinstance(self.focused, Input) or not self.focused or self.focused.id != "file-tree":
             return
         self.query_one("#file-tree", FileTreeView).collapse_current()
 
     def action_tree_right(self) -> None:
-        if (
-            isinstance(self.focused, Input)
-            or not self.focused
-            or self.focused.id != "file-tree"
-        ):
+        if isinstance(self.focused, Input) or not self.focused or self.focused.id != "file-tree":
             return
         self.query_one("#file-tree", FileTreeView).expand_current()
 
     def action_tree_collapse_all(self) -> None:
-        if (
-            isinstance(self.focused, Input)
-            or not self.focused
-            or self.focused.id != "file-tree"
-        ):
+        if isinstance(self.focused, Input) or not self.focused or self.focused.id != "file-tree":
             return
         self.query_one("#file-tree", FileTreeView).collapse_to_root()
 
@@ -162,6 +171,7 @@ class ActionsMixin:
         if isinstance(self.focused, Input):
             return
         from .screens.dialogs import ConfigViewerModalScreen
+
         self.push_screen(ConfigViewerModalScreen())
 
     def action_toggle_preview_wrap(self) -> None:

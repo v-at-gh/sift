@@ -15,6 +15,7 @@ from sift.logging_utils import (
 def test_debug_off_by_default(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.delenv("SIFT_DEBUG", raising=False)
     import sift.logging_utils
+
     sift.logging_utils._logging_initialized = False
     assert setup_debug_logging() is None
 
@@ -24,6 +25,7 @@ def test_debug_env_enables(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> N
     monkeypatch.setenv("SIFT_DEBUG", "1")
     monkeypatch.setenv("SIFT_DEBUG_LOG", str(log_file))
     import sift.logging_utils
+
     sift.logging_utils._logging_initialized = False
     logging.getLogger("sift").handlers.clear()
 
@@ -38,11 +40,13 @@ def test_debug_flag_enables(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> 
     monkeypatch.setenv("SIFT_DEBUG_LOG", str(log_file))
 
     from sift.tui.cli import build_parser
+
     parser = build_parser()
     args = parser.parse_args(["--debug"])
     assert bool(args.debug) is True
 
     import sift.logging_utils
+
     sift.logging_utils._logging_initialized = False
     logging.getLogger("sift").handlers.clear()
 
@@ -53,9 +57,10 @@ def test_debug_flag_enables(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> 
 
 def test_log_phase_no_overhead_when_disabled(monkeypatch: pytest.MonkeyPatch) -> None:
     logger = logging.getLogger("sift.test.disabled")
-    logger.setLevel(logging.INFO) # DEBUG is disabled
+    logger.setLevel(logging.INFO)  # DEBUG is disabled
 
     perf_counter_called = False
+
     class MockPerfCounter:
         def __call__(self):
             nonlocal perf_counter_called
@@ -63,6 +68,7 @@ def test_log_phase_no_overhead_when_disabled(monkeypatch: pytest.MonkeyPatch) ->
             return 0.0
 
     import time
+
     monkeypatch.setattr(time, "perf_counter", MockPerfCounter())
 
     with log_phase("test_phase", logger):
@@ -77,6 +83,7 @@ def test_setup_debug_logging_idempotent(monkeypatch: pytest.MonkeyPatch, tmp_pat
     monkeypatch.setenv("SIFT_DEBUG_LOG", str(log_file))
 
     import sift.logging_utils
+
     sift.logging_utils._logging_initialized = False
     logging.getLogger("sift").handlers.clear()
 
@@ -92,6 +99,7 @@ def test_setup_debug_logging_idempotent(monkeypatch: pytest.MonkeyPatch, tmp_pat
 def test_debug_env_zero_disables(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("SIFT_DEBUG", "0")
     import sift.logging_utils
+
     sift.logging_utils._logging_initialized = False
     assert setup_debug_logging() is None
 
@@ -99,6 +107,7 @@ def test_debug_env_zero_disables(monkeypatch: pytest.MonkeyPatch) -> None:
 def test_debug_env_empty_disables(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("SIFT_DEBUG", "")
     import sift.logging_utils
+
     sift.logging_utils._logging_initialized = False
     assert setup_debug_logging() is None
 
@@ -106,12 +115,16 @@ def test_debug_env_empty_disables(monkeypatch: pytest.MonkeyPatch) -> None:
 def test_debug_env_false_disables(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("SIFT_DEBUG", "false")
     import sift.logging_utils
+
     sift.logging_utils._logging_initialized = False
     assert setup_debug_logging() is None
 
 
-def test_toggle_file_emits_debug_log(sample_tree: Path, isolated_home: Path, caplog: pytest.LogCaptureFixture) -> None:
+def test_toggle_file_emits_debug_log(
+    sample_tree: Path, isolated_home: Path, caplog: pytest.LogCaptureFixture
+) -> None:
     from sift.engine import ScanOptions, SiftEngine
+
     engine = SiftEngine([sample_tree], use_cache=False)
     engine.scan(ScanOptions(include_patterns=["*.py"]))
     f = engine.visible_files()[0]
@@ -125,12 +138,14 @@ def test_toggle_file_emits_debug_log(sample_tree: Path, isolated_home: Path, cap
 def test_log_pane_does_not_force_debug_level(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.delenv("SIFT_DEBUG", raising=False)
     import sift.logging_utils
+
     sift.logging_utils._logging_initialized = False
     logger = logging.getLogger("sift")
     logger.handlers.clear()
     logger.setLevel(logging.NOTSET)
 
     from sift.tui.widgets.log_pane import LogPane
+
     pane = LogPane()
     pane._setup_logging()
 

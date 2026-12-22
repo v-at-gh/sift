@@ -8,6 +8,7 @@ import sqlite3
 import time
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Self
 
 SCHEMA_VERSION = 2
 
@@ -62,9 +63,7 @@ class Cache:
     """
 
     def __init__(self, path: Path | None = None) -> None:
-        self.path = (
-            Path(path) if path is not None else default_cache_path()
-        ).expanduser()
+        self.path = (Path(path) if path is not None else default_cache_path()).expanduser()
         self.path.parent.mkdir(parents=True, exist_ok=True)
         self._conn = sqlite3.connect(str(self.path), timeout=5.0)
         self._conn.row_factory = sqlite3.Row
@@ -76,9 +75,7 @@ class Cache:
 
     def _ensure_schema(self) -> None:
         self._conn.executescript(_SCHEMA)
-        row = self._conn.execute(
-            "SELECT value FROM meta WHERE key='schema_version'"
-        ).fetchone()
+        row = self._conn.execute("SELECT value FROM meta WHERE key='schema_version'").fetchone()
         if row is None:
             self._conn.execute(
                 "INSERT INTO meta(key, value) VALUES('schema_version', ?)",
@@ -129,9 +126,7 @@ class Cache:
 
     def prune(self) -> int:
         """Delete entries not seen since ``begin_scan()``. Returns row count."""
-        cur = self._conn.execute(
-            "DELETE FROM files WHERE last_seen < ?", (self._scan_started,)
-        )
+        cur = self._conn.execute("DELETE FROM files WHERE last_seen < ?", (self._scan_started,))
         self._conn.commit()
         return cur.rowcount
 
@@ -179,7 +174,7 @@ class Cache:
     def close(self) -> None:
         self._conn.close()
 
-    def __enter__(self) -> Cache:
+    def __enter__(self) -> Self:
         return self
 
     def __exit__(self, *exc: object) -> None:

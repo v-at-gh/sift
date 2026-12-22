@@ -47,7 +47,9 @@ def test_record_stat_preserves_checksum_when_unchanged(
         c.commit()
         c.record_stat(key, st)
         c.commit()
-        assert c.lookup(key, st.st_size, st.st_mtime_ns).checksum == "abc"
+        entry = c.lookup(key, st.st_size, st.st_mtime_ns)
+        assert entry is not None
+        assert entry.checksum == "abc"
 
 
 def test_record_stat_invalidates_checksum_on_size_change(
@@ -66,7 +68,9 @@ def test_record_stat_invalidates_checksum_on_size_change(
         st2 = os.stat(path)
         c.record_stat(key, st2)
         c.commit()
-        assert c.lookup(key, st2.st_size, st2.st_mtime_ns).checksum is None
+        entry = c.lookup(key, st2.st_size, st2.st_mtime_ns)
+        assert entry is not None
+        assert entry.checksum is None
 
 
 def test_prune_removes_unseen_entries(isolated_home: Path, tmp_path: Path) -> None:

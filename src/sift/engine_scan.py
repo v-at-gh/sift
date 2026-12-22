@@ -9,10 +9,20 @@ from .core import SourceFile, collect_files
 from .filters import SelectionModel, ViewQuery
 
 if TYPE_CHECKING:
+    from pathlib import Path
+
     from .engine import ScanOptions
 
 
 class ScanMixin:
+    if TYPE_CHECKING:
+        roots: list[Path]
+        use_cache: bool
+        cache_path: Path | None
+        files: list[SourceFile]
+        view: ViewQuery | None
+        selection: SelectionModel | None
+
     def scan(self, options: ScanOptions) -> list[SourceFile]:
         cache = None
         if self.use_cache:

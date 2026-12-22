@@ -6,9 +6,10 @@ import logging
 import os
 import time
 from collections.abc import Iterator
-from contextlib import contextmanager
+from contextlib import contextmanager, suppress
 from logging.handlers import RotatingFileHandler
 from pathlib import Path
+from typing import Any
 
 TRACE = 5
 
@@ -16,11 +17,16 @@ if not hasattr(logging, "TRACE"):
     logging.addLevelName(TRACE, "TRACE")
     logging.TRACE = TRACE  # type: ignore[attr-defined]
 
-    def _trace(self: logging.Logger, message: str, *args: object, **kwargs: object) -> None:
+    def _trace(self: logging.Logger, message: str, *args: object, **kwargs: Any) -> None:
         if self.isEnabledFor(TRACE):
             self._log(TRACE, message, args, **kwargs)
 
     logging.Logger.trace = _trace  # type: ignore[attr-defined]
+
+
+def trace(logger: logging.Logger, message: str, *args: object) -> None:
+    """Log a TRACE-level message without relying on the dynamic Logger method."""
+    logger.log(TRACE, message, *args)
 
 
 class FlushingRotatingFileHandler(RotatingFileHandler):
@@ -28,10 +34,8 @@ class FlushingRotatingFileHandler(RotatingFileHandler):
 
     def emit(self, record: logging.LogRecord) -> None:
         super().emit(record)
-        try:
+        with suppress(Exception):
             self.flush()
-        except Exception:
-            pass
 
 
 _logging_initialized = False
@@ -129,7 +133,9 @@ def setup_debug_logging(
             return None
 
     _logging_initialized = True
-    logger.info("Debug logging initialized level=%s. Log file: %s", logging.getLevelName(level), log_path)
+    logger.info(
+        "Debug logging initialized level=%s. Log file: %s", logging.getLevelName(level), log_path
+    )
     return log_path
 
 
@@ -146,12 +152,17 @@ def log_phase(
         return
 
     start = time.perf_counter()
-    log_func = logger.trace if level == TRACE else logger.debug  # type: ignore[attr-defined]
     extra_str = f" {extra}" if extra else ""
-    log_func("PHASE BEGIN '%s'%s", name, extra_str)
+    if level == TRACE:
+        trace(logger, "PHASE BEGIN '%s'%s", name, extra_str)
+    else:
+        logger.debug("PHASE BEGIN '%s'%s", name, extra_str)
     try:
         yield
     finally:
         duration_ms = (time.perf_counter() - start) * 1000.0
         extra_str = f" {extra}" if extra else ""
-        log_func("PHASE END   '%s' took %.3f ms%s", name, duration_ms, extra_str)
+        if level == TRACE:
+            trace(logger, "PHASE END   '%s' took %.3f ms%s", name, duration_ms, extra_str)
+        else:
+            logger.debug("PHASE END   '%s' took %.3f ms%s", name, duration_ms, extra_str)

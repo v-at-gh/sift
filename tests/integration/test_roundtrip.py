@@ -43,6 +43,4 @@ def test_self_dump_with_embedded_marker(
     assert "<<<END-SIFT:" in text  # nonced form used
 
     SiftEngine.restore(out, target)
-    assert (target / "tricky.py").read_text(encoding="utf-8") == tricky.read_text(
-        encoding="utf-8"
-    )
+    assert (target / "tricky.py").read_text(encoding="utf-8") == tricky.read_text(encoding="utf-8")

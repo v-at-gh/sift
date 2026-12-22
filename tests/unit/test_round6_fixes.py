@@ -25,8 +25,8 @@ def test_source_file_extension_and_identity_cached(sample_tree: Path) -> None:
     identity1 = f.identity
 
     # Modify underlying path to verify precomputed attributes don't re-run Path methods
-    assert f.extension == ".py"
-    assert f.identity == str(path.absolute())
+    assert ext1 == f.extension == ".py"
+    assert identity1 == f.identity == str(path.absolute())
 
 
 def test_transform_counts_derived_from_extensions(engine: SiftEngine) -> None:
@@ -36,7 +36,7 @@ def test_transform_counts_derived_from_extensions(engine: SiftEngine) -> None:
     derived = stats.transform_counts_dict()
 
     # Calculate manually per file
-    manual_counts = {}
+    manual_counts: dict[str, int] = {}
     selected = engine.selected_files()
     for f in selected:
         for op in supported_transform_operations(f.path):
@@ -60,7 +60,7 @@ def test_transform_counts_cache_by_ext(engine: SiftEngine) -> None:
         return orig_func(path)
 
     with patch("sift.engine_selection.supported_transform_operations", side_effect=spy_func):
-        support = stats.transform_counts_dict()
+        stats.transform_counts_dict()
         unique_exts = len({f.extension for f in engine.visible_files()})
         assert call_count <= unique_exts
 

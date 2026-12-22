@@ -8,6 +8,7 @@ from pathlib import Path
 from textual import on
 from textual.app import App, ComposeResult
 from textual.containers import Horizontal
+from textual.css.query import NoMatches
 from textual.widgets import (
     Button,
     Footer,
@@ -57,9 +58,7 @@ class SiftApp(ScanMixin, ActionsMixin, EventLogicMixin, DumpMixin, App[None]):
     ENABLE_COMMAND_PALETTE = False
     CSS_PATH = "styles.tcss"
 
-    def __init__(
-        self, roots: list[Path] | None = None, config: SiftConfig | None = None
-    ) -> None:
+    def __init__(self, roots: list[Path] | None = None, config: SiftConfig | None = None) -> None:
         self._config = config or load_config()
         super().__init__()
         self._default_output = ""
@@ -95,7 +94,7 @@ class SiftApp(ScanMixin, ActionsMixin, EventLogicMixin, DumpMixin, App[None]):
             yield Label("Matches: —", id="match-count")
             yield Button("+", id="apply-add", compact=True)
             yield Button("↻", id="apply-replace", compact=True)
-            yield Button("−", id="apply-remove", compact=True)
+            yield Button("−", id="apply-remove", compact=True)  # noqa: RUF001 -- deliberate minus glyph for the remove action
 
         with Horizontal(id="main-area"):
             yield ExtensionsPane(id="extensions-pane")
@@ -184,7 +183,9 @@ class SiftApp(ScanMixin, ActionsMixin, EventLogicMixin, DumpMixin, App[None]):
             else (f.relative_path if f is not None else "")
         )
         size = f.size if f is not None else 0
-        with log_phase("current_file_changed", logger, {"path": rel_path, "size": size}, level=TRACE):
+        with log_phase(
+            "current_file_changed", logger, {"path": rel_path, "size": size}, level=TRACE
+        ):
             self.query_one(PreviewPane).load(msg.source_file)
             self._update_summary()
 
@@ -200,7 +201,7 @@ class SiftApp(ScanMixin, ActionsMixin, EventLogicMixin, DumpMixin, App[None]):
     def on_log_error_count_changed(self, msg: LogErrorCountChanged) -> None:
         try:
             pane = self.query_one("#log-tab", TabPane)
-        except Exception:
+        except NoMatches:
             return
         n = msg.count
         pane.title = f"Log ({n})" if n else "Log"

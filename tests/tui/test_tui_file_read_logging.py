@@ -35,10 +35,14 @@ def trace_collector():
     logger.setLevel(old_level)
 
 
-async def test_preview_load_emits_trace_records(tmp_path: Path, trace_collector: TraceListHandler) -> None:
+async def test_preview_load_emits_trace_records(
+    tmp_path: Path, trace_collector: TraceListHandler
+) -> None:
     f_path = tmp_path / "sample.py"
     f_path.write_text("print('hello')", encoding="utf-8")
-    src = SourceFile(path=f_path, root=tmp_path, relative_path="sample.py", size=f_path.stat().st_size)
+    src = SourceFile(
+        path=f_path, root=tmp_path, relative_path="sample.py", size=f_path.stat().st_size
+    )
 
     pane = PreviewPane()
     pane.load(src)
@@ -50,10 +54,14 @@ async def test_preview_load_emits_trace_records(tmp_path: Path, trace_collector:
     assert any("outcome=loaded" in m for m in msgs)
 
 
-async def test_preview_load_binary_skips_read(tmp_path: Path, trace_collector: TraceListHandler) -> None:
+async def test_preview_load_binary_skips_read(
+    tmp_path: Path, trace_collector: TraceListHandler
+) -> None:
     f_path = tmp_path / "data.bin"
     f_path.write_bytes(b"\x00\x01\x02\x03binary")
-    src = SourceFile(path=f_path, root=tmp_path, relative_path="data.bin", size=f_path.stat().st_size)
+    src = SourceFile(
+        path=f_path, root=tmp_path, relative_path="data.bin", size=f_path.stat().st_size
+    )
 
     pane = PreviewPane()
     pane.load(src)
@@ -63,11 +71,15 @@ async def test_preview_load_binary_skips_read(tmp_path: Path, trace_collector: T
     assert not any("preview.read_text" in m for m in msgs)
 
 
-async def test_preview_load_oversize_skips(tmp_path: Path, trace_collector: TraceListHandler) -> None:
+async def test_preview_load_oversize_skips(
+    tmp_path: Path, trace_collector: TraceListHandler
+) -> None:
     f_path = tmp_path / "huge.txt"
     f_path.write_text("x", encoding="utf-8")
     # Simulate size larger than MAX_PREVIEW_SIZE
-    src = SourceFile(path=f_path, root=tmp_path, relative_path="huge.txt", size=MAX_PREVIEW_SIZE + 100)
+    src = SourceFile(
+        path=f_path, root=tmp_path, relative_path="huge.txt", size=MAX_PREVIEW_SIZE + 100
+    )
 
     pane = PreviewPane()
     pane.load(src)
@@ -77,7 +89,9 @@ async def test_preview_load_oversize_skips(tmp_path: Path, trace_collector: Trac
     assert not any("preview.read_text" in m for m in msgs)
 
 
-async def test_preview_load_error_outcome(tmp_path: Path, trace_collector: TraceListHandler) -> None:
+async def test_preview_load_error_outcome(
+    tmp_path: Path, trace_collector: TraceListHandler
+) -> None:
     f_path = tmp_path / "nonexistent.txt"
     src = SourceFile(path=f_path, root=tmp_path, relative_path="nonexistent.txt", size=10)
 
@@ -88,7 +102,9 @@ async def test_preview_load_error_outcome(tmp_path: Path, trace_collector: Trace
     assert any("outcome=error" in m for m in msgs)
 
 
-async def test_scroll_emits_read_events(sample_tree: Path, isolated_home: Path, trace_collector: TraceListHandler) -> None:
+async def test_scroll_emits_read_events(
+    sample_tree: Path, isolated_home: Path, trace_collector: TraceListHandler
+) -> None:
     app = SiftApp([sample_tree])
     async with app.run_test(size=(120, 40)) as pilot:
         for _ in range(20):

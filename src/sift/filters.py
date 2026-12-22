@@ -73,9 +73,7 @@ def filter_matches(
     rel = source_file.relative_path
     if excludes and _matches_any(name, rel, excludes):
         return False
-    if includes and not _matches_any(name, rel, includes):
-        return False
-    return True
+    return not (includes and not _matches_any(name, rel, includes))
 
 
 def _matches_any(name: str, relative: str, patterns: Iterable[str]) -> bool:
@@ -176,7 +174,7 @@ class ViewQuery:
         return cls(all_extensions=exts)
 
     def set_patterns(self, expr: str) -> None:
-        fields = {"expr": expr if len(expr) <= 80 else f"{expr[:77]}..."}
+        fields: dict[str, str | int] = {"expr": expr if len(expr) <= 80 else f"{expr[:77]}..."}
         with log_phase("view_filter.parse", logger, fields):
             self.includes, self.excludes = parse_filter_expression(expr)
             fields["n_includes"] = len(self.includes)

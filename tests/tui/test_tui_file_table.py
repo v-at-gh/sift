@@ -4,7 +4,10 @@ from pathlib import Path
 
 import pytest
 from textual.app import App, ComposeResult
+from textual.coordinate import Coordinate
+from textual.widgets.data_table import ColumnKey
 
+from sift.core import SourceFile
 from sift.engine import ScanOptions, SiftEngine
 from sift.tui.messages import CurrentFileChanged, FileToggleRequested
 from sift.tui.widgets import FileTableView
@@ -29,9 +32,6 @@ class _Host(App):
 
     def on_current_file_changed(self, msg: CurrentFileChanged) -> None:
         self.highlights.append(msg.source_file)
-
-
-from sift.core import SourceFile
 
 
 @pytest.fixture
@@ -96,7 +96,7 @@ async def test_refresh_markers_does_not_rebuild(engine: SiftEngine) -> None:
         engine.toggle_file(current)
         table.refresh_markers(engine)
         await pilot.pause()
-        cell = table.get_cell_at((table.cursor_row, 0))
+        cell = table.get_cell_at(Coordinate(table.cursor_row, 0))
         assert cell.plain.startswith("●")
 
 
@@ -108,7 +108,6 @@ async def test_file_table_current_kind_and_item(engine: SiftEngine) -> None:
         kind, item = table.current_kind_and_item()
         assert kind == "file"
         assert isinstance(item, SourceFile)
-
 
 
 async def test_apply_sort_toggles_direction(engine: SiftEngine) -> None:
@@ -160,7 +159,7 @@ async def test_set_human_sizes_updates_cells(engine: SiftEngine) -> None:
         await pilot.pause()
         # exact format has "B" suffix; human mode leaves "KiB"/"B" too,
         # but width differs — assert the column width changed
-        assert table.columns["length"].width == 9
+        assert table.columns[ColumnKey("length")].width == 9
 
 
 async def test_row_selected_posts_toggle(engine: SiftEngine) -> None:
@@ -214,7 +213,7 @@ async def test_sort_by_length_actually_sorts(engine: SiftEngine) -> None:
         # First visible file should be the largest
         sizes = [
             table._row_to_file[
-                getattr(table.coordinate_to_cell_key((i, 0))[0], "value", "")
+                getattr(table.coordinate_to_cell_key(Coordinate(i, 0))[0], "value", "")
             ].size
             for i in range(table.row_count)
         ]
@@ -236,6 +235,6 @@ async def test_table_shows_prefixed_paths_for_multi_root(tmp_path: Path) -> None
     async with app.run_test() as pilot:
         await pilot.pause()
         table = app.query_one(FileTableView)
-        cell_texts = [table.get_cell_at((i, 0)).plain for i in range(table.row_count)]
+        cell_texts = [table.get_cell_at(Coordinate(i, 0)).plain for i in range(table.row_count)]
         assert any("alpha/README.md" in t for t in cell_texts)
         assert any("beta/README.md" in t for t in cell_texts)

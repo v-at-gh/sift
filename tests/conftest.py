@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import logging
 from collections.abc import Iterator
+from contextlib import suppress
 from pathlib import Path
 
 import pytest
@@ -59,10 +60,8 @@ def _isolated_sift_logger():
     logger = logging.getLogger("sift")
     yield
     for handler in list(logger.handlers):
-        try:
+        with suppress(Exception):
             handler.close()
-        except Exception:
-            pass
         logger.removeHandler(handler)
 
 

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from dataclasses import asdict
 from pathlib import Path
-from typing import Any
+from typing import Any, ClassVar
 
 import tomlkit
 from textual import on
@@ -25,8 +25,14 @@ from ...engine import SiftEngine
 from ..widgets.base import FileView
 
 
+class SettingButton(Button):
+    action_type: str = ""
+    view_id: str | None = None
+    column_key: str | None = None
+
+
 class OverwriteConfirmationScreen(ModalScreen[bool]):
-    BINDINGS = [
+    BINDINGS: ClassVar[list[Binding | tuple[str, str] | tuple[str, str, str]]] = [
         Binding("escape", "cancel", "Cancel", show=False),
         Binding("n", "cancel", "Cancel", show=False),
         Binding("y", "confirm", "Overwrite", show=False),
@@ -52,9 +58,7 @@ class OverwriteConfirmationScreen(ModalScreen[bool]):
 
     def compose(self) -> ComposeResult:
         with Vertical(id="overwrite-dialog"):
-            yield Label(
-                "Output file already exists. Replace it?", id="overwrite-question"
-            )
+            yield Label("Output file already exists. Replace it?", id="overwrite-question")
             yield Label(str(self.output_path), id="overwrite-path")
             with Horizontal(id="overwrite-buttons"):
                 yield Button("Overwrite", variant="error", id="overwrite-confirm")
@@ -79,7 +83,9 @@ class OverwriteConfirmationScreen(ModalScreen[bool]):
 class DumpModalScreen(ModalScreen[Path | None]):
     """Asks for output path and confirms write."""
 
-    BINDINGS = [("escape", "cancel", "Cancel")]
+    BINDINGS: ClassVar[list[Binding | tuple[str, str] | tuple[str, str, str]]] = [
+        ("escape", "cancel", "Cancel")
+    ]
 
     CSS = """
     DumpModalScreen { align: center middle; background: $background 65%; }
@@ -130,7 +136,7 @@ class DumpModalScreen(ModalScreen[Path | None]):
 class SettingsModalScreen(ModalScreen[bool]):
     """Modal screen for configuring per-view visible columns and ordering."""
 
-    BINDINGS = [
+    BINDINGS: ClassVar[list[Binding | tuple[str, str] | tuple[str, str, str]]] = [
         ("escape", "cancel", "Cancel"),
         ("ctrl+c", "cancel", "Cancel"),
     ]
@@ -180,45 +186,49 @@ class SettingsModalScreen(ModalScreen[bool]):
                         current_keys = {key for _, key, _ in view.columns_spec}
                         for label, key, width in default_cols:
                             is_visible = key in current_keys
-                            is_name = (key == "name")
-                            vis_text = "🔒 Required" if is_name else ("Disable" if is_visible else "Enable")
+                            is_name = key == "name"
+                            vis_text = (
+                                "🔒 Required"
+                                if is_name
+                                else ("Disable" if is_visible else "Enable")
+                            )
                             with Horizontal(classes="column-row"):
                                 yield Label(f"{label} ({key})", classes="col-label")
                                 if not is_name:
-                                    t_btn = Button(vis_text, compact=True)
+                                    t_btn = SettingButton(vis_text, compact=True)
                                     t_btn.action_type = "toggle"
                                     t_btn.view_id = view.id
                                     t_btn.column_key = key
                                     yield t_btn
                                 else:
                                     yield Label("Always shown")
-                                u_btn = Button("↑", compact=True)
+                                u_btn = SettingButton("↑", compact=True)
                                 u_btn.action_type = "up"
                                 u_btn.view_id = view.id
                                 u_btn.column_key = key
                                 yield u_btn
 
-                                d_btn = Button("↓", compact=True)
+                                d_btn = SettingButton("↓", compact=True)
                                 d_btn.action_type = "down"
                                 d_btn.view_id = view.id
                                 d_btn.column_key = key
                                 yield d_btn
 
-                        r_btn = Button("Reset to Defaults", compact=True, variant="warning")
+                        r_btn = SettingButton("Reset to Defaults", compact=True, variant="warning")
                         r_btn.action_type = "reset"
                         r_btn.view_id = view.id
                         yield r_btn
 
             with Horizontal(id="settings-buttons"):
-                apply_btn = Button("Apply", variant="primary", id="settings-apply")
+                apply_btn = SettingButton("Apply", variant="primary", id="settings-apply")
                 apply_btn.action_type = "apply"
                 yield apply_btn
 
-                cancel_btn = Button("Cancel", id="settings-cancel")
+                cancel_btn = SettingButton("Cancel", id="settings-cancel")
                 cancel_btn.action_type = "cancel"
                 yield cancel_btn
 
-    def on_button_pressed(self, event: Button.Pressed) -> None:
+    async def on_button_pressed(self, event: Button.Pressed) -> None:
         btn = event.button
         action_type = getattr(btn, "action_type", None)
         view_id = getattr(btn, "view_id", None)
@@ -235,46 +245,51 @@ class SettingsModalScreen(ModalScreen[bool]):
                 written_path = save_view_columns(views_dict)
                 self.app.notify(f"Settings saved to {written_path}", timeout=3)
                 self.dismiss(True)
-            except Exception as exc:
+            except Exception as exc:  # noqa: BLE001 -- surface any settings-save failure in the modal
                 self.app.notify(f"Failed to save settings: {exc}", severity="error", timeout=5)
         elif action_type == "cancel":
             self.action_cancel()
         elif action_type == "reset":
-            view = next((v for v in self.file_views if v.id == view_id), None)
-            if view and self.engine:
-                default_spec = list(type(view).COLUMNS)
-                view.set_columns(default_spec)
-                view.rebuild(self.engine)
-                self.recompose()
+            target_view = next((v for v in self.file_views if v.id == view_id), None)
+            if target_view and self.engine:
+                default_spec = list(type(target_view).COLUMNS)
+                target_view.set_columns(default_spec)
+                target_view.rebuild(self.engine)
+                await self.recompose()
         elif action_type == "toggle":
-            view = next((v for v in self.file_views if v.id == view_id), None)
-            if view and self.engine and column_key:
-                current_keys = [k for _, k, _ in view.columns_spec]
+            target_view = next((v for v in self.file_views if v.id == view_id), None)
+            if target_view and self.engine and column_key:
+                current_keys = [k for _, k, _ in target_view.columns_spec]
                 if column_key in current_keys:
                     if column_key != "name" and len(current_keys) > 1:
                         current_keys.remove(column_key)
                 else:
                     current_keys.append(column_key)
-                default_map = {k: item for item in type(view).COLUMNS for k in [item[1]]}
+                default_map = {k: item for item in type(target_view).COLUMNS for k in [item[1]]}
                 new_spec = [default_map[k] for k in current_keys if k in default_map]
-                view.set_columns(new_spec)
-                view.rebuild(self.engine)
-                self.recompose()
+                target_view.set_columns(new_spec)
+                target_view.rebuild(self.engine)
+                await self.recompose()
         elif action_type in {"up", "down"}:
-            is_up = (action_type == "up")
-            view = next((v for v in self.file_views if v.id == view_id), None)
-            if view and self.engine and column_key:
-                current_keys = [k for _, k, _ in view.columns_spec]
+            is_up = action_type == "up"
+            target_view = next((v for v in self.file_views if v.id == view_id), None)
+            if target_view and self.engine and column_key:
+                current_keys = [k for _, k, _ in target_view.columns_spec]
                 if column_key in current_keys:
                     idx = current_keys.index(column_key)
                     target_idx = idx - 1 if is_up else idx + 1
                     if 0 <= target_idx < len(current_keys):
-                        current_keys[idx], current_keys[target_idx] = current_keys[target_idx], current_keys[idx]
-                        default_map = {k: item for item in type(view).COLUMNS for k in [item[1]]}
+                        current_keys[idx], current_keys[target_idx] = (
+                            current_keys[target_idx],
+                            current_keys[idx],
+                        )
+                        default_map = {
+                            k: item for item in type(target_view).COLUMNS for k in [item[1]]
+                        }
                         new_spec = [default_map[k] for k in current_keys if k in default_map]
-                        view.set_columns(new_spec)
-                        view.rebuild(self.engine)
-                        self.recompose()
+                        target_view.set_columns(new_spec)
+                        target_view.rebuild(self.engine)
+                        await self.recompose()
 
     def action_cancel(self) -> None:
         for view in self.file_views:
@@ -286,6 +301,7 @@ class SettingsModalScreen(ModalScreen[bool]):
 
 def _format_effective_config(cfg: SiftConfig) -> str:
     """Format SiftConfig dataclass into TOML string using tomlkit, omitting None values."""
+
     def _clean(val: Any) -> Any:
         if isinstance(val, Path):
             return str(val)
@@ -306,7 +322,7 @@ def _format_effective_config(cfg: SiftConfig) -> str:
 class ConfigViewerModalScreen(ModalScreen[None]):
     """Modal screen for viewing effective configuration (read-only)."""
 
-    BINDINGS = [
+    BINDINGS: ClassVar[list[Binding | tuple[str, str] | tuple[str, str, str]]] = [
         ("escape", "close", "Close"),
         ("ctrl+c", "close", "Close"),
     ]
@@ -365,7 +381,9 @@ class ConfigViewerModalScreen(ModalScreen[None]):
             yield Label("Effective Configuration", classes="view-heading")
             yield Label(info_text, id="config-viewer-info")
             with Vertical(id="config-viewer-container"):
-                yield TextArea(formatted_toml, id="config-text-area", read_only=True, show_line_numbers=True)
+                yield TextArea(
+                    formatted_toml, id="config-text-area", read_only=True, show_line_numbers=True
+                )
             with Horizontal(id="config-viewer-buttons"):
                 yield Button("Close", variant="primary", id="config-close")
 

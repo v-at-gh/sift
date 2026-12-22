@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Iterable
 from pathlib import Path
+from typing import ClassVar
 
 from rich.text import Text
 from textual.widgets import DataTable
@@ -18,7 +19,7 @@ from .base import SiftDataTableView
 class SelectedFilesView(SiftDataTableView):
     """DataTable view listing all currently selected files across the index."""
 
-    COLUMNS = [
+    COLUMNS: ClassVar[list[tuple[str, str, int | None]]] = [
         ("Files", "name", None),
         ("Length", "length", 15),
         ("Modified", "mtime", 17),
@@ -52,14 +53,15 @@ class SelectedFilesView(SiftDataTableView):
 
         self._is_placeholder = False
 
-        if self._sort_column == "length":
-            key = lambda f: (f.size, engine.get_display_path(f).casefold())
-        elif self._sort_column == "mtime":
-            key = lambda f: (f.mtime_ns, engine.get_display_path(f).casefold())
-        else:
-            key = lambda f: engine.get_display_path(f).casefold()
+        def sort_key(file: SourceFile) -> tuple[int | str, ...]:
+            display_path = engine.get_display_path(file).casefold()
+            if self._sort_column == "length":
+                return (file.size, display_path)
+            if self._sort_column == "mtime":
+                return (file.mtime_ns, display_path)
+            return (display_path,)
 
-        files.sort(key=key, reverse=self._sort_reverse)
+        files.sort(key=sort_key, reverse=self._sort_reverse)
 
         with self._update_scope():
             for idx, f in enumerate(files):
@@ -84,7 +86,7 @@ class SelectedFilesView(SiftDataTableView):
         else:
             target = min(prev_row, self.row_count - 1)
 
-        viewport_offset = max(0, prev_row - prev_scroll)
+        viewport_offset = int(max(0, prev_row - prev_scroll))
         self._pending_cursor = (target, viewport_offset)
         self.call_after_refresh(self._apply_cursor)
 
@@ -144,5 +146,5 @@ class SelectedFilesView(SiftDataTableView):
                 animate=False,
             )
             self.move_cursor(row=target, column=0, animate=False, scroll=False)
-        except Exception:
+        except Exception:  # noqa: BLE001, S110 -- cursor sync is best-effort during row updates
             pass

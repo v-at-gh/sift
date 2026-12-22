@@ -4,6 +4,7 @@ from pathlib import Path
 
 from sift.tui import SiftApp
 from sift.tui.widgets import SelectedFilesView
+from tests.helpers import engine_of
 
 
 async def _wait_for_scan(app: SiftApp, pilot) -> None:
@@ -18,10 +19,12 @@ async def test_selected_files_view_populates_on_selection(sample_tree: Path) -> 
     async with app.run_test() as pilot:
         await _wait_for_scan(app, pilot)
 
-        print("APP ENGINE ID:", id(app.engine), "SELECTION ID:", id(app.engine.selection))
-        files = app.engine.files[:2]
-        app.engine.set_files_selected(files, True)
-        print("SELECTED IN APP.ENGINE:", app.engine.selection.selected)
+        eng = engine_of(app)
+        assert eng.selection is not None
+        print("APP ENGINE ID:", id(eng), "SELECTION ID:", id(eng.selection))
+        files = eng.files[:2]
+        eng.set_files_selected(files, True)
+        print("SELECTED IN APP.ENGINE:", eng.selection.selected)
 
         app.action_show_selected()
         await pilot.pause()

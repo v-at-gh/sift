@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from pathlib import Path
+from typing import TYPE_CHECKING, Any
 
 from textual import work
 from textual.widgets import Checkbox
@@ -13,8 +14,25 @@ from .screens import OverwriteConfirmationScreen
 from .screens.dialogs import DumpModalScreen
 from .widgets import LogPane
 
+if TYPE_CHECKING:
+    from ..config import SiftConfig
+    from ..engine import SiftEngine
+
 
 class DumpMixin:
+    if TYPE_CHECKING:
+        _config: SiftConfig
+        _default_output: str
+        engine: SiftEngine | None
+
+        def call_from_thread(self, *args: Any, **kwargs: Any) -> Any: ...
+
+        def notify(self, *args: Any, **kwargs: Any) -> Any: ...
+
+        def push_screen(self, *args: Any, **kwargs: Any) -> Any: ...
+
+        def query_one(self, *args: Any, **kwargs: Any) -> Any: ...
+
     def _build_dump(self) -> None:
         if self.engine is None:
             self.notify("Scan not complete.", severity="warning")
@@ -89,6 +107,8 @@ class DumpMixin:
 
     @work(thread=True, exclusive=True, name="write-dump")
     def _write_dump_worker(self, selected, output, opts) -> None:
+        if self.engine is None:
+            return
         try:
             result = self.engine.write_dump(selected, output, opts)
         except (OSError, UnicodeError, ValueError) as exc:
@@ -98,18 +118,14 @@ class DumpMixin:
 
     def _on_dump_error(self, message: str) -> None:
         self.query_one(LogPane).log_message(f"dump failed: {message}", level="error")
-        self.notify(
-            message, title="Could not create dump", severity="error", timeout=10
-        )
+        self.notify(message, title="Could not create dump", severity="error", timeout=10)
 
     def _on_dump_complete(self, result, output: Path) -> None:
         n = result.written
         issues = len(result.errors)
         for err in result.errors:
             level = "error" if err.kind == "read" else "warn"
-            self.query_one(LogPane).log_message(
-                f"{err.path}: {err.message}", level=level
-            )
+            self.query_one(LogPane).log_message(f"{err.path}: {err.message}", level=level)
         if issues:
             self.notify(
                 f"Wrote {n} file(s); {issues} issue(s) — see Log tab",
@@ -117,9 +133,5 @@ class DumpMixin:
                 timeout=8,
             )
         else:
-            self.notify(
-                f"Wrote {n} file(s) to {output}", title="Dump complete", timeout=8
-            )
-        self.query_one(LogPane).log_message(
-            f"dump written: {n} file(s) → {output}", level="info"
-        )
+            self.notify(f"Wrote {n} file(s) to {output}", title="Dump complete", timeout=8)
+        self.query_one(LogPane).log_message(f"dump written: {n} file(s) → {output}", level="info")

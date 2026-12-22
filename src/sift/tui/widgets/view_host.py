@@ -7,6 +7,7 @@ from collections.abc import Iterable
 from textual import on
 from textual.app import ComposeResult
 from textual.containers import Container
+from textual.css.query import NoMatches
 from textual.message import Message
 from textual.widget import Widget
 from textual.widgets import TabbedContent, TabPane
@@ -76,7 +77,7 @@ class TabbedViewHost(ViewHost):
             tabs = self.query_one(TabbedContent)
             if tabs.active in self._tab_to_widget:
                 self._active_tab = tabs.active
-        except Exception:
+        except NoMatches:
             pass
 
     @on(TabbedContent.TabActivated)
@@ -112,7 +113,7 @@ class TabbedViewHost(ViewHost):
             try:
                 tabs = self.query_one(TabbedContent)
                 tabs.active = tab_id
-            except Exception:
+            except NoMatches:
                 pass
             self.post_message(self.ViewActivated(view))
             view.focus()

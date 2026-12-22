@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from pathlib import Path
+from typing import ClassVar
 
 import pytest
 from textual.app import App, ComposeResult
@@ -12,7 +13,10 @@ from sift.tui.widgets.base import SiftDataTableView
 
 
 class _CustomTestView(SiftDataTableView):
-    COLUMNS = [("Files", "name", None), ("Length", "length", 9)]
+    COLUMNS: ClassVar[list[tuple[str, str, int | None]]] = [
+        ("Files", "name", None),
+        ("Length", "length", 9),
+    ]
 
     def __init__(self, *, id: str | None = None) -> None:
         super().__init__(id=id)
@@ -57,11 +61,19 @@ def engine(sample_tree: Path, isolated_home: Path) -> SiftEngine:
 
 async def test_base_current_key_empty(engine: SiftEngine) -> None:
     class _EmptyView(SiftDataTableView):
-        COLUMNS = [("Files", "name", None)]
-        def rebuild(self, engine): pass
-        def refresh_markers(self, engine): pass
-        def current_file(self): return None
-        def current_kind_and_item(self): return (None, None)
+        COLUMNS: ClassVar[list[tuple[str, str, int | None]]] = [("Files", "name", None)]
+
+        def rebuild(self, engine):
+            pass
+
+        def refresh_markers(self, engine):
+            pass
+
+        def current_file(self):
+            return None
+
+        def current_kind_and_item(self):
+            return (None, None)
 
     class _HostEmpty(App):
         def compose(self) -> ComposeResult:
@@ -81,18 +93,22 @@ async def test_base_set_human_sizes(engine: SiftEngine) -> None:
         view = app.query_one(_CustomTestView)
         view.set_human_sizes(True)
         assert view._human_sizes is True
-        view.set_human_sizes(True) # idempotent check
+        view.set_human_sizes(True)  # idempotent check
 
 
 async def test_base_header_sort_helper(engine: SiftEngine) -> None:
     view = _CustomTestView(id="test")
     view._sort_column = "name"
     view._sort_reverse = False
-    col, rev = view._handle_sort_header("name", {"name", "length"}, {"length"})
+    res1 = view._handle_sort_header("name", {"name", "length"}, {"length"})
+    assert res1 is not None
+    col, rev = res1
     assert col == "name"
     assert rev is True
 
-    col2, rev2 = view._handle_sort_header("length", {"name", "length"}, {"length"})
+    res2 = view._handle_sort_header("length", {"name", "length"}, {"length"})
+    assert res2 is not None
+    col2, rev2 = res2
     assert col2 == "length"
     assert rev2 is True
 

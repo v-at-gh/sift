@@ -210,8 +210,7 @@ def compute_root_prefixes(roots: list[Path]) -> dict[Path, str]:
         if common in roots:
             common = common.parent
         return {
-            r: r.relative_to(common).as_posix() if r != common else r.name or "root"
-            for r in roots
+            r: r.relative_to(common).as_posix() if r != common else r.name or "root" for r in roots
         }
     except ValueError:
         # Fallback for different drives (Windows)

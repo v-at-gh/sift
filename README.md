@@ -350,10 +350,31 @@ Remove the database to reset the index, or set `SIFT_NO_CACHE=1` to disable the 
 
 ## Development
 
-Run the suite with:
+Lint and format:
 
 ```bash
-uv run pytest -q
+uv run ruff check src/ tests/
+uv run ruff format src/ tests/
 ```
 
-The observed result was 250 passed in 29.94 seconds. See [tests/README.md](tests/README.md) for fixtures and the test map. See [src/sift/README.md](src/sift/README.md) for architecture and module contracts.
+Type check:
+
+```bash
+uv run mypy src/sift
+```
+
+*Note: `mypy src/sift` checks application source code. Test files are type-checked separately (see roadmap).*
+
+Install the pre-commit hooks once:
+
+```bash
+uv run pre-commit install
+```
+
+Run the test suite:
+
+```bash
+uv run pytest
+```
+
+See [tests/README.md](tests/README.md) for fixtures and the test map. See [src/sift/README.md](src/sift/README.md) for architecture and module contracts.

@@ -13,9 +13,7 @@ from .app import SiftApp
 
 
 def build_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(
-        description="SIFT -- SIFT's Interactive File Trawler."
-    )
+    parser = argparse.ArgumentParser(description="SIFT -- SIFT's Interactive File Trawler.")
     parser.add_argument(
         "directories",
         nargs="*",

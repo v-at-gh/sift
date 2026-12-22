@@ -10,8 +10,9 @@ from sift.config import load_config
 from sift.engine import ScanOptions, SiftEngine
 from sift.tui import SiftApp
 from sift.tui.screens import SettingsModalScreen
+from sift.tui.screens.dialogs import SettingButton
 from sift.tui.widgets import FileTableView
-from sift.tui.widgets.base import validate_column_spec
+from sift.tui.widgets.base import FileView, validate_column_spec
 
 
 def test_validate_column_spec_valid() -> None:
@@ -66,6 +67,7 @@ async def test_set_columns_on_table(engine: SiftEngine) -> None:
     class _Host(App):
         def compose(self) -> ComposeResult:
             yield FileTableView(id="file-table")
+
         def on_mount(self) -> None:
             self.query_one(FileTableView).rebuild(engine)
 
@@ -74,7 +76,7 @@ async def test_set_columns_on_table(engine: SiftEngine) -> None:
         await pilot.pause()
         table = app.query_one(FileTableView)
         default_spec = list(table.columns_spec)
-        new_spec = [default_spec[0], default_spec[2]] # name, mtime
+        new_spec = [default_spec[0], default_spec[2]]  # name, mtime
         table.set_columns(new_spec)
         table.rebuild(engine)
         await pilot.pause()
@@ -111,13 +113,26 @@ async def test_settings_modal_button_clicks(engine: SiftEngine, sample_tree: Pat
         await pilot.pause()
 
         # Find buttons on screen using action_type
-        all_buttons = list(screen.query(Button))
-        toggle_btn = next((b for b in all_buttons if getattr(b, "action_type", None) == "toggle"), None)
+        all_buttons = list(screen.query(SettingButton))
+        toggle_btn = next(
+            (b for b in all_buttons if getattr(b, "action_type", None) == "toggle"), None
+        )
         assert toggle_btn is not None
+        initial_label = str(toggle_btn.label)
+        toggle_view_id = toggle_btn.view_id
+        toggle_column_key = toggle_btn.column_key
 
-        # Click toggle button
-        await pilot.click(toggle_btn)
+        toggle_btn.focus()
+        await pilot.press("enter")
         await pilot.pause()
+        updated_toggle = next(
+            button
+            for button in screen.query(Button)
+            if getattr(button, "action_type", None) == "toggle"
+            and getattr(button, "view_id", None) == toggle_view_id
+            and getattr(button, "column_key", None) == toggle_column_key
+        )
+        assert str(updated_toggle.label) != initial_label
 
         # Click Apply button on screen
         apply_btn = screen.query_one("#settings-apply", Button)
@@ -135,13 +150,13 @@ async def test_settings_modal_single_registration(engine: SiftEngine, sample_tre
         call_count = 0
         original_handler = SettingsModalScreen.on_button_pressed
 
-        def _counting_handler(self_screen, event: Button.Pressed) -> None:
+        async def _counting_handler(self_screen, event: Button.Pressed) -> None:
             nonlocal call_count
             call_count += 1
-            original_handler(self_screen, event)
+            await original_handler(self_screen, event)
 
         try:
-            SettingsModalScreen.on_button_pressed = _counting_handler
+            SettingsModalScreen.on_button_pressed = _counting_handler  # type: ignore[method-assign, assignment]
             screen = SettingsModalScreen(app.file_views, app.engine)
             app.push_screen(screen)
             await pilot.pause()
@@ -152,10 +167,12 @@ async def test_settings_modal_single_registration(engine: SiftEngine, sample_tre
 
             assert call_count == 1
         finally:
-            SettingsModalScreen.on_button_pressed = original_handler
+            SettingsModalScreen.on_button_pressed = original_handler  # type: ignore[method-assign]
 
 
-async def test_settings_buttons_visible_at_small_size(engine: SiftEngine, sample_tree: Path) -> None:
+async def test_settings_buttons_visible_at_small_size(
+    engine: SiftEngine, sample_tree: Path
+) -> None:
     app = SiftApp([sample_tree])
     async with app.run_test(size=(60, 20)) as pilot:
         for _ in range(20):
@@ -191,7 +208,9 @@ async def test_buttons_visible_at_minimum_size(engine: SiftEngine, sample_tree: 
         assert cancel_btn.region.bottom <= screen_height
 
 
-async def test_settings_apply_persists(engine: SiftEngine, sample_tree: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+async def test_settings_apply_persists(
+    engine: SiftEngine, sample_tree: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / "config"))
     app = SiftApp([sample_tree])
     async with app.run_test() as pilot:
@@ -210,7 +229,9 @@ async def test_settings_apply_persists(engine: SiftEngine, sample_tree: Path, tm
         assert user_config.is_file()
 
 
-async def test_settings_cancel_does_not_persist(engine: SiftEngine, sample_tree: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+async def test_settings_cancel_does_not_persist(
+    engine: SiftEngine, sample_tree: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / "config"))
     app = SiftApp([sample_tree])
     async with app.run_test() as pilot:
@@ -227,3 +248,18 @@ async def test_settings_cancel_does_not_persist(engine: SiftEngine, sample_tree:
         user_config = tmp_path / "config" / "sift" / "siftrc.toml"
         assert not user_config.is_file()
 
+
+def test_fileview_protocol_conformance(sample_tree: Path) -> None:
+    app = SiftApp([sample_tree])
+    for view in app.file_views:
+        assert isinstance(view, FileView)
+
+
+def test_setting_button_attributes() -> None:
+    btn = SettingButton("Click")
+    btn.action_type = "toggle"
+    btn.view_id = "file-table"
+    btn.column_key = "length"
+    assert btn.action_type == "toggle"
+    assert btn.view_id == "file-table"
+    assert btn.column_key == "length"

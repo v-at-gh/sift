@@ -63,8 +63,6 @@ async def test_no_duplicate_handlers_on_remount(isolated_home: Path) -> None:
     async with app2.run_test():
         pass
     handlers_for_session = [
-        h
-        for h in logger.handlers
-        if getattr(h, "baseFilename", "").endswith("session.log")
+        h for h in logger.handlers if getattr(h, "baseFilename", "").endswith("session.log")
     ]
     assert len(handlers_for_session) <= 1

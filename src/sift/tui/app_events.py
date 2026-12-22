@@ -3,10 +3,12 @@
 from __future__ import annotations
 
 import logging
+from typing import TYPE_CHECKING, Any
 
+from textual.timer import Timer
 from textual.widgets import Input, Label, Static
 
-from sift.logging_utils import log_phase
+from sift.logging_utils import log_phase, trace
 
 from .widgets import (
     ActionsPane,
@@ -15,15 +17,42 @@ from .widgets import (
     SelectedFilesView,
     ViewHost,
 )
+from .widgets.base import FileView
 from .widgets.file_table import MAX_TABLE_ROWS
 
 logger = logging.getLogger("sift.tui")
+
+if TYPE_CHECKING:
+    from ..engine import SiftEngine
+    from .widgets.base import FileView
 
 VIEW_FILTER_DEBOUNCE = 0.25
 SELECTION_COUNT_DEBOUNCE = 0.15
 
 
 class EventLogicMixin:
+    if TYPE_CHECKING:
+        engine: SiftEngine | None
+        file_views: list[FileView]
+        _dirty_views: set[str]
+
+        def query_one(self, *args: Any, **kwargs: Any) -> Any: ...
+
+        def set_timer(self, *args: Any, **kwargs: Any) -> Timer: ...
+
+        def call_after_refresh(self, *args: Any, **kwargs: Any) -> Any: ...
+
+        def _apply_selection(self, mode: str) -> None: ...
+
+        def _build_dump(self) -> None: ...
+
+        def _focus_active_view(self) -> None: ...
+
+    _view_filter_pending: str | None
+    _selection_filter_pending: str | None
+    _view_filter_timer: Timer | None
+    _match_count_timer: Timer | None
+
     def _refresh_selection_labels(self) -> None:
         if self.engine is None:
             return
@@ -31,7 +60,7 @@ class EventLogicMixin:
         active_view = view_host.current_active_view()
         with log_phase("refresh_selection_labels", logger):
             for view in self.file_views:
-                key = view.id.removeprefix("file-")
+                key = (view.id or "").removeprefix("file-")
                 if view == active_view:
                     with log_phase(f"view.refresh_markers({key})", logger):
                         view.refresh_markers(self.engine)
@@ -45,8 +74,10 @@ class EventLogicMixin:
                 self.query_one(ActionsPane).set_support(self.engine.transform_support())
 
     def _invalidate_views(self) -> None:
-        with log_phase("view_filter.invalidate_views", logger, {"dirty_count": len(self.file_views)}):
-            self._dirty_views = {v.id.removeprefix("file-") for v in self.file_views}
+        with log_phase(
+            "view_filter.invalidate_views", logger, {"dirty_count": len(self.file_views)}
+        ):
+            self._dirty_views = {(v.id or "").removeprefix("file-") for v in self.file_views}
             self._rebuild_active_view()
 
     def _rebuild_active_view(self) -> None:
@@ -55,10 +86,13 @@ class EventLogicMixin:
         view_host = self.query_one(ViewHost)
         active_view = view_host.current_active_view()
         for view in self.file_views:
-            key = view.id.removeprefix("file-")
-            if view == active_view and (key in self._dirty_views or isinstance(view, SelectedFilesView)):
+            key = (view.id or "").removeprefix("file-")
+            if view == active_view and (
+                key in self._dirty_views or isinstance(view, SelectedFilesView)
+            ):
                 with log_phase("view_filter.active_rebuild", logger, {"view": key}):
-                    view.rebuild(self.engine)
+                    if isinstance(view, FileView):
+                        view.rebuild(self.engine)
                 self._dirty_views.discard(key)
 
     def _handle_view_activated(self, event: ViewHost.ViewActivated) -> None:
@@ -66,9 +100,10 @@ class EventLogicMixin:
             return
         view = event.view
         if view and view.id:
-            key = view.id.removeprefix("file-")
+            key = (view.id or "").removeprefix("file-")
             if key in self._dirty_views or isinstance(view, SelectedFilesView):
-                view.rebuild(self.engine)
+                if isinstance(view, FileView):
+                    view.rebuild(self.engine)
                 self._dirty_views.discard(key)
         self.call_after_refresh(self._focus_active_view)
 
@@ -81,13 +116,19 @@ class EventLogicMixin:
             if self._view_filter_timer is not None:
                 self._view_filter_timer.stop()
                 if prev_val is not None and prev_val != event.value:
-                    logger.trace(
+                    trace(
+                        logger,
                         "view_filter.debounce.supersede prev=%r new=%r",
                         prev_val if len(prev_val) <= 80 else f"{prev_val[:77]}...",
                         event.value if len(event.value) <= 80 else f"{event.value[:77]}...",
                     )
             expr = event.value if len(event.value) <= 80 else f"{event.value[:77]}..."
-            logger.trace("view_filter.debounce.schedule expr=%r delay_ms=%d", expr, int(VIEW_FILTER_DEBOUNCE * 1000))
+            trace(
+                logger,
+                "view_filter.debounce.schedule expr=%r delay_ms=%d",
+                expr,
+                int(VIEW_FILTER_DEBOUNCE * 1000),
+            )
             self._view_filter_timer = self.set_timer(
                 VIEW_FILTER_DEBOUNCE,
                 self._commit_view_filter,
@@ -98,13 +139,19 @@ class EventLogicMixin:
             if self._match_count_timer is not None:
                 self._match_count_timer.stop()
                 if prev_val is not None and prev_val != event.value:
-                    logger.trace(
+                    trace(
+                        logger,
                         "selection_count.debounce.supersede prev=%r new=%r",
                         prev_val if len(prev_val) <= 80 else f"{prev_val[:77]}...",
                         event.value if len(event.value) <= 80 else f"{event.value[:77]}...",
                     )
             expr = event.value if len(event.value) <= 80 else f"{event.value[:77]}..."
-            logger.trace("selection_count.debounce.schedule expr=%r delay_ms=%d", expr, int(SELECTION_COUNT_DEBOUNCE * 1000))
+            trace(
+                logger,
+                "selection_count.debounce.schedule expr=%r delay_ms=%d",
+                expr,
+                int(SELECTION_COUNT_DEBOUNCE * 1000),
+            )
             self._match_count_timer = self.set_timer(
                 SELECTION_COUNT_DEBOUNCE,
                 self._commit_match_count,
@@ -122,8 +169,8 @@ class EventLogicMixin:
         if expr is None or self.engine is None:
             return
         expr_for_log = expr if len(expr) <= 80 else f"{expr[:77]}..."
-        logger.trace("view_filter.debounce.fired expr=%r", expr_for_log)
-        fields = {"expr": expr_for_log}
+        trace(logger, "view_filter.debounce.fired expr=%r", expr_for_log)
+        fields: dict[str, str | int] = {"expr": expr_for_log}
         with log_phase("_commit_view_filter", logger, fields):
             n_before = len(self.engine.visible_files())
             fields["n_visible_before"] = n_before
@@ -140,8 +187,8 @@ class EventLogicMixin:
         expr = self.query_one("#selection-filter", Input).value
         self._selection_filter_pending = None
         expr_for_log = expr if len(expr) <= 80 else f"{expr[:77]}..."
-        logger.trace("selection_count.debounce.fired expr=%r", expr_for_log)
-        fields = {"expr": expr_for_log}
+        trace(logger, "selection_count.debounce.fired expr=%r", expr_for_log)
+        fields: dict[str, str | int] = {"expr": expr_for_log}
         with log_phase("selection_count.commit", logger, fields):
             count = self.engine.count_selection_matches(expr)
             fields["n_matches"] = count
@@ -153,7 +200,11 @@ class EventLogicMixin:
             return
         d = len(self.engine.files)
         v = len(self.engine.visible_files())
-        s = self.engine.selection_stats().total_selected if hasattr(self.engine, "selection_stats") else len(self.engine.selected_files())
+        s = (
+            self.engine.selection_stats().total_selected
+            if hasattr(self.engine, "selection_stats")
+            else len(self.engine.selected_files())
+        )
         expr = self.query_one("#selection-filter", Input).value
         matches = self.engine.count_selection_matches(expr) if expr else "—"
         visible_label = f"{v}"
@@ -162,6 +213,5 @@ class EventLogicMixin:
         current = self.query_one(PreviewPane).target
         path = f" · {current.path}" if current else ""
         self.query_one("#status", Static).update(
-            f"Discovered: {d} · Visible: {visible_label} · "
-            f"Matches: {matches} · Selected: {s}{path}"
+            f"Discovered: {d} · Visible: {visible_label} · Matches: {matches} · Selected: {s}{path}"
         )

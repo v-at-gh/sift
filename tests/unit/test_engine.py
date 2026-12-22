@@ -36,10 +36,6 @@ def test_engine_integrates_view_and_selection(
 
 def test_engine_view_after_scan_required() -> None:
     engine = SiftEngine([], use_cache=False)
-    try:
-        engine.visible_files()
-    except Exception:
-        pass
     # visible_files on unscanned engine returns [] (defensive)
     assert engine.visible_files() == []
 

@@ -60,18 +60,14 @@ def test_styled_extension_row_hidden_has_empty_circle():
     assert text.style == "dim"
 
 
-@pytest.mark.parametrize(
-    "size", [0, 1, 42, 999, 1023, 1024, 1025, 1_048_576, 10**10, 10**12]
-)
+@pytest.mark.parametrize("size", [0, 1, 42, 999, 1023, 1024, 1025, 1_048_576, 10**10, 10**12])
 def test_exact_has_minimum_width(size: int) -> None:
     result = format_size(size, human=False)
     assert len(result) >= 14
     assert result.endswith(" B")
 
 
-@pytest.mark.parametrize(
-    "size", [0, 1, 42, 999, 1023, 1024, 1025, 10 * 1024, 1024 * 1024, 10**10]
-)
+@pytest.mark.parametrize("size", [0, 1, 42, 999, 1023, 1024, 1025, 10 * 1024, 1024 * 1024, 10**10])
 def test_human_width_is_exactly_8(size: int) -> None:
     result = format_size(size, human=True)
     assert len(result) == 8, f"{size} → {result!r} (len={len(result)})"

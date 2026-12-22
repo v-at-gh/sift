@@ -131,9 +131,7 @@ def _find_project_config(start: Path) -> Path | None:
 def _parse_scan(section: dict[str, Any]) -> ScanConfig:
     raw_roots = section.get("roots")
     return ScanConfig(
-        roots=(
-            [Path(p).expanduser() for p in raw_roots] if raw_roots is not None else None
-        ),
+        roots=([Path(p).expanduser() for p in raw_roots] if raw_roots is not None else None),
         presets=section.get("presets"),  # None iff absent
         include=section.get("include"),
         include_add=section.get("include_add", []),
@@ -164,9 +162,8 @@ def _merge(into: SiftConfig, data: dict[str, Any]) -> None:
             into.cache.enabled = c["enabled"]
         if "path" in c:
             into.cache.path = Path(c["path"]).expanduser()
-    if "restore" in data:
-        if "force" in data["restore"]:
-            into.restore.force = data["restore"]["force"]
+    if "restore" in data and "force" in data["restore"]:
+        into.restore.force = data["restore"]["force"]
     if "keys" in data:
         for key, value in data["keys"].items():
             if hasattr(into.keys, key):
@@ -277,4 +274,3 @@ def save_view_columns(
     target.parent.mkdir(parents=True, exist_ok=True)
     target.write_text(tomlkit.dumps(doc), encoding="utf-8")
     return target
-

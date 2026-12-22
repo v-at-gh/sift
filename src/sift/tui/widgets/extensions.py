@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from contextlib import AbstractContextManager
+
 from textual.app import ComposeResult
 from textual.containers import Vertical
 from textual.widgets import DataTable, Label
@@ -40,7 +42,7 @@ class ExtensionsPane(Vertical):
 
     def compose(self) -> ComposeResult:
         yield Label("Extensions", id="extensions-title")
-        table = DataTable(id="extensions-table")
+        table: DataTable = DataTable(id="extensions-table")
         table.cursor_type = "row"
         table.show_header = False
         table.show_row_labels = False
@@ -56,10 +58,12 @@ class ExtensionsPane(Vertical):
             self._columns_created = True
 
         counts = _counts_by_ext(engine)
+        update_scope: AbstractContextManager[None]
         try:
             update_scope = self.app.batch_update()
         except (AttributeError, RuntimeError):
             from contextlib import nullcontext
+
             update_scope = nullcontext()
 
         with update_scope:
@@ -68,8 +72,12 @@ class ExtensionsPane(Vertical):
             index_of: dict[str, int] = {}
             widest = 0
 
-            for i, ext in enumerate(engine.view.all_extensions):
-                enabled = engine.view.is_extension_enabled(ext)
+            view = engine.view
+            if view is None:
+                return
+
+            for i, ext in enumerate(view.all_extensions):
+                enabled = view.is_extension_enabled(ext)
                 total, selected = counts.get(ext, (0, 0))
                 row, width = styled_extension_row(
                     ext,
@@ -83,9 +91,7 @@ class ExtensionsPane(Vertical):
                 index_of[row_key] = i
                 table.add_row(row, key=row_key)
 
-        self.styles.width = max(
-            MIN_PANE_WIDTH, min(MAX_PANE_WIDTH, widest + BORDER_AND_PADDING)
-        )
+        self.styles.width = max(MIN_PANE_WIDTH, min(MAX_PANE_WIDTH, widest + BORDER_AND_PADDING))
 
         if prev_ext is not None and prev_ext in self._row_keys:
             table.move_cursor(
@@ -168,7 +174,7 @@ class ExtensionsPane(Vertical):
             return None
         try:
             rk, _ = table.coordinate_to_cell_key(table.cursor_coordinate)
-        except Exception:
+        except Exception:  # noqa: BLE001 -- the cursor can become stale during a row rebuild
             return None
         return getattr(rk, "value", str(rk))
 
@@ -178,10 +184,12 @@ def _counts_by_ext(engine: SiftEngine) -> dict[str, tuple[int, int]]:
     if hasattr(engine, "selection_stats"):
         return engine.selection_stats().ext_counts()
     result: dict[str, tuple[int, int]] = {}
+    selection = engine.selection
     for f in engine.visible_files():
         total, sel = result.get(f.extension, (0, 0))
+        is_sel = selection.is_selected(f) if selection is not None else False
         result[f.extension] = (
             total + 1,
-            sel + (1 if engine.selection.is_selected(f) else 0),
+            sel + (1 if is_sel else 0),
         )
     return result

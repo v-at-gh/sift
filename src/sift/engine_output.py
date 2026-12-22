@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Callable, Iterable
 from pathlib import Path
-from typing import TYPE_CHECKING, TextIO
+from typing import TYPE_CHECKING, TextIO, TypedDict
 
 from .cache import Cache, compute_checksum
 from .core import (
@@ -21,10 +21,24 @@ if TYPE_CHECKING:
     from .engine import DumpOptions, SiftEngine
 
 
+class _DumpWriteOptions(TypedDict):
+    absolute_paths: bool
+    file_format: str
+    remove_comments: bool
+    remove_docs: bool
+    compact_json_files: bool
+    strip_leading_whitespace: bool
+    on_error: Callable[[DumpError], None] | None
+    root_prefixes: dict[Path, str]
+
+
 class OutputMixin:
-    def get_display_path(
-        self, source_file: SourceFile, absolute_paths: bool = False
-    ) -> str:
+    if TYPE_CHECKING:
+        root_prefixes: dict[Path, str]
+        use_cache: bool
+        cache_path: Path | None
+
+    def get_display_path(self, source_file: SourceFile, absolute_paths: bool = False) -> str:
         return display_path(source_file, absolute_paths, self.root_prefixes)
 
     def write_dump(
@@ -36,16 +50,16 @@ class OutputMixin:
         stream: TextIO | None = None,
         on_error: Callable[[DumpError], None] | None = None,
     ) -> DumpResult:
-        kwargs = dict(
-            absolute_paths=options.absolute_paths,
-            file_format=options.file_format,
-            remove_comments=options.remove_comments,
-            remove_docs=options.remove_docs,
-            compact_json_files=options.compact_json_files,
-            strip_leading_whitespace=options.strip_leading_whitespace,
-            on_error=on_error,
-            root_prefixes=self.root_prefixes,
-        )
+        kwargs: _DumpWriteOptions = {
+            "absolute_paths": options.absolute_paths,
+            "file_format": options.file_format,
+            "remove_comments": options.remove_comments,
+            "remove_docs": options.remove_docs,
+            "compact_json_files": options.compact_json_files,
+            "strip_leading_whitespace": options.strip_leading_whitespace,
+            "on_error": on_error,
+            "root_prefixes": self.root_prefixes,
+        }
         if stream is not None:
             return write_dump_stream(files, stream, **kwargs)
         if output is None:
@@ -87,6 +101,4 @@ def transform_support_counts(engine: SiftEngine) -> dict[str, tuple[int, int]]:
         for operation in ops:
             counts[operation] += 1
 
-    return {
-        operation: (counts[operation], total) for operation in TRANSFORM_OPERATIONS
-    }
+    return {operation: (counts[operation], total) for operation in TRANSFORM_OPERATIONS}

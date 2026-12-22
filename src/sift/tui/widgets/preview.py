@@ -7,7 +7,7 @@ import logging
 from textual.widgets import TextArea
 
 from ...core import SourceFile, is_binary
-from ...logging_utils import TRACE, log_phase
+from ...logging_utils import TRACE, log_phase, trace
 from ..format import MAX_PREVIEW_SIZE, format_size
 
 logger = logging.getLogger("sift.tui")
@@ -59,10 +59,12 @@ class PreviewPane(TextArea):
             if is_bin:
                 outcome = "skipped-binary"
                 self.load_text(f"[Binary file: {format_size(f.size, False).strip()}]")
-                logger.trace("preview.load outcome=%s path=%s size=%s", outcome, rel, f.size)  # type: ignore[attr-defined]
+                trace(logger, "preview.load outcome=%s path=%s size=%s", outcome, rel, f.size)
                 return
 
-            with log_phase("preview.size_check", logger, {"path": rel, "size": f.size}, level=TRACE):
+            with log_phase(
+                "preview.size_check", logger, {"path": rel, "size": f.size}, level=TRACE
+            ):
                 too_large = f.size > MAX_PREVIEW_SIZE
             if too_large:
                 outcome = "skipped-size"
@@ -70,20 +72,20 @@ class PreviewPane(TextArea):
                     f"[Preview disabled: file is {format_size(f.size, False).strip()}, "
                     f"larger than {format_size(MAX_PREVIEW_SIZE, False).strip()}]"
                 )
-                logger.trace("preview.load outcome=%s path=%s size=%s", outcome, rel, f.size)  # type: ignore[attr-defined]
+                trace(logger, "preview.load outcome=%s path=%s size=%s", outcome, rel, f.size)
                 return
 
             with log_phase("preview.read_text", logger, {"path": rel, "size": f.size}, level=TRACE):
                 text = f.path.read_text(encoding="utf-8", errors="replace")
             self.load_text(text)
-            logger.trace("preview.load outcome=%s path=%s size=%s", outcome, rel, f.size)  # type: ignore[attr-defined]
+            trace(logger, "preview.load outcome=%s path=%s size=%s", outcome, rel, f.size)
         except OSError as exc:
             outcome = "error"
             self.load_text(f"[Cannot read {f.path}: {exc}]")
-            logger.trace("preview.load outcome=%s path=%s size=%s", outcome, rel, f.size)  # type: ignore[attr-defined]
+            trace(logger, "preview.load outcome=%s path=%s size=%s", outcome, rel, f.size)
         except Exception:
             outcome = "error"
-            logger.trace("preview.load outcome=%s path=%s size=%s", outcome, rel, f.size)  # type: ignore[attr-defined]
+            trace(logger, "preview.load outcome=%s path=%s size=%s", outcome, rel, f.size)
             raise
 
     def toggle_soft_wrap(self) -> None:

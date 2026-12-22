@@ -6,6 +6,7 @@ from pathlib import Path
 from textual.widgets import Input
 
 from sift.tui import SiftApp
+from tests.helpers import engine_of
 
 
 async def _ready(pilot) -> None:
@@ -134,7 +135,9 @@ async def test_view_filter_commit_contains_visible_counts(
         await pilot.pause(0.35)
 
         messages = _messages(trace_records)
-        end = next(message for message in messages if "PHASE END   '_commit_view_filter'" in message)
+        end = next(
+            message for message in messages if "PHASE END   '_commit_view_filter'" in message
+        )
         assert "'n_visible_before': 5" in end
         assert "'n_visible_after': 4" in end
 
@@ -168,15 +171,17 @@ async def test_view_filter_empty_expr_clears(
         widget = app.query_one("#view-filter", Input)
         await _set_input(pilot, widget, "*.py")
         await pilot.pause(0.35)
-        assert len(app.engine.visible_files()) == 4
+        assert len(engine_of(app).visible_files()) == 4
 
         trace_records.clear()
         await _set_input(pilot, widget, "")
         await pilot.pause(0.35)
         messages = _messages(trace_records)
-        assert len(app.engine.visible_files()) == 5
+        assert len(engine_of(app).visible_files()) == 5
         assert _count(messages, "PHASE BEGIN '_commit_view_filter'") == 1
-        end = next(message for message in messages if "PHASE END   '_commit_view_filter'" in message)
+        end = next(
+            message for message in messages if "PHASE END   '_commit_view_filter'" in message
+        )
         assert "'n_visible_before': 4" in end
         assert "'n_visible_after': 5" in end
 
@@ -200,5 +205,7 @@ async def test_selection_count_debounce_trace_events_and_commit(
         assert _count(messages, "selection_count.debounce.supersede") == 2
         assert _count(messages, "selection_count.debounce.fired") == 1
         assert _count(messages, "PHASE BEGIN 'selection_count.commit'") == 1
-        end = next(message for message in messages if "PHASE END   'selection_count.commit'" in message)
+        end = next(
+            message for message in messages if "PHASE END   'selection_count.commit'" in message
+        )
         assert "'n_matches': 0" in end

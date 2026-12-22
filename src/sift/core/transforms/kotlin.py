@@ -38,11 +38,7 @@ def get_kotlin_parser():
         ) from exc
 
     language = Language(tree_sitter_kotlin.language())
-    try:
-        _KOTLIN_PARSER = Parser(language)
-    except TypeError:
-        _KOTLIN_PARSER = Parser()
-        _KOTLIN_PARSER.set_language(language)
+    _KOTLIN_PARSER = Parser(language)
     return _KOTLIN_PARSER
 
 
@@ -69,9 +65,7 @@ def _kotlin_syntax_error(encoded: bytes, root, path: Path | None) -> ValueError:
     else:
         detail = "unexpected syntax"
     label = f" in {path}" if path is not None else ""
-    return ValueError(
-        f"invalid Kotlin syntax{label} at line {line}, column {column}: {detail}"
-    )
+    return ValueError(f"invalid Kotlin syntax{label} at line {line}, column {column}: {detail}")
 
 
 def _kotlin_comment_spans(

@@ -5,6 +5,7 @@ from __future__ import annotations
 import logging
 from collections.abc import Iterable
 from pathlib import Path
+from typing import ClassVar
 
 from textual.message import Message
 from textual.widgets import DataTable
@@ -30,7 +31,7 @@ MAX_TABLE_ROWS = 1000
 class FileTableView(SiftDataTableView):
     """Sortable file list with pagination and cursor preservation."""
 
-    COLUMNS = [
+    COLUMNS: ClassVar[list[tuple[str, str, int | None]]] = [
         ("Files", "name", None),
         ("Length", "length", 15),
         ("Modified", "mtime", 17),
@@ -72,29 +73,25 @@ class FileTableView(SiftDataTableView):
         self._index_of.clear()
 
         visible = list(engine.visible_files())
-        if self._sort_column == "length":
-            key = lambda f: (f.size, str(f.root).casefold(), f.relative_path.casefold())
-        elif self._sort_column == "mtime":
-            key = lambda f: (
-                f.mtime_ns,
-                str(f.root).casefold(),
-                f.relative_path.casefold(),
-            )
-        elif self._sort_column == "ctime":
-            key = lambda f: (
-                f.ctime_ns,
-                str(f.root).casefold(),
-                f.relative_path.casefold(),
-            )
-        else:
-            key = lambda f: (str(f.root).casefold(), f.relative_path.casefold())
-        visible.sort(key=key, reverse=self._sort_reverse)
+
+        def sort_key(file: SourceFile) -> tuple[int | str, ...]:
+            path_key = (str(file.root).casefold(), file.relative_path.casefold())
+            if self._sort_column == "length":
+                return (file.size, *path_key)
+            if self._sort_column == "mtime":
+                return (file.mtime_ns, *path_key)
+            if self._sort_column == "ctime":
+                return (file.ctime_ns, *path_key)
+            return path_key
+
+        visible.sort(key=sort_key, reverse=self._sort_reverse)
 
         to_show = visible[:MAX_TABLE_ROWS]
         self._hidden_count = len(visible) - len(to_show)
 
         for idx, f in enumerate(to_show):
-            selected = engine.selection.is_selected(f)
+            selection = engine.selection
+            selected = selection.is_selected(f) if selection is not None else False
             row_label = styled_selection_row(
                 file_marker(selected),
                 engine.get_display_path(f),
@@ -119,7 +116,7 @@ class FileTableView(SiftDataTableView):
         else:
             target = min(prev_row, self.row_count - 1)
 
-        viewport_offset = max(0, prev_row - prev_scroll)
+        viewport_offset = int(max(0, prev_row - prev_scroll))
         self._pending_cursor = (target, viewport_offset)
         self.call_after_refresh(self._apply_cursor)
 
@@ -133,23 +130,26 @@ class FileTableView(SiftDataTableView):
 
     def refresh_markers(self, engine: SiftEngine) -> None:
         update_count = 0
-        with log_phase("table.refresh_markers.batch", logger, {"rows": len(self._row_to_file)}):
-            with self._update_scope():
-                with log_phase("table.refresh_markers.loop", logger):
-                    for row_key, f in self._row_to_file.items():
-                        selected = engine.selection.is_selected(f)
-                        path_str = (
-                            self._engine.get_display_path(f)
-                            if self._engine is not None
-                            else f.relative_path
-                        )
-                        row = styled_selection_row(
-                            file_marker(selected),
-                            path_str,
-                            "bold" if selected else "dim",
-                        )
-                        self.update_cell(row_key, "name", row)
-                        update_count += 1
+        with (
+            log_phase("table.refresh_markers.batch", logger, {"rows": len(self._row_to_file)}),
+            self._update_scope(),
+        ):
+            with log_phase("table.refresh_markers.loop", logger):
+                for row_key, f in self._row_to_file.items():
+                    selection = engine.selection
+                    selected = selection.is_selected(f) if selection is not None else False
+                    path_str = (
+                        self._engine.get_display_path(f)
+                        if self._engine is not None
+                        else f.relative_path
+                    )
+                    row = styled_selection_row(
+                        file_marker(selected),
+                        path_str,
+                        "bold" if selected else "dim",
+                    )
+                    self.update_cell(row_key, "name", row)
+                    update_count += 1
             logger.debug("table.refresh_markers update_cell count: %d", update_count)
 
     def _iter_length_cells(self) -> Iterable[tuple[str, int]]:
@@ -197,5 +197,5 @@ class FileTableView(SiftDataTableView):
                 animate=False,
             )
             self.move_cursor(row=target, column=0, animate=False, scroll=False)
-        except Exception:
+        except Exception:  # noqa: BLE001, S110 -- cursor sync is best-effort during row updates
             pass

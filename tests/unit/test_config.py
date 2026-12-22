@@ -17,7 +17,7 @@ def _write_user_config(home: Path, text: str) -> None:
 def test_default_presets_is_none(isolated_home: Path) -> None:
     cfg = load_config()
     assert cfg.scan.presets is None
-    inc, exc, dirs = resolve_scan(cfg.scan)
+    inc, _exc, dirs = resolve_scan(cfg.scan)
     assert inc == []
     assert dirs  # base preset applied
 
@@ -191,4 +191,3 @@ def test_save_view_columns_corrupted_file(tmp_path: Path) -> None:
     with pytest.raises(ValueError, match="cannot parse existing TOML"):
         save_view_columns({"table": ["name"]}, path=target)
     assert target.read_text(encoding="utf-8") == "invalid [[ toml syntax"
-

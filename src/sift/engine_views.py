@@ -5,15 +5,37 @@ from __future__ import annotations
 import logging
 import time
 from pathlib import Path
+from typing import TYPE_CHECKING, cast
 
 from .core import SourceFile
 from .engine_selection import SelectionStats
 from .logging_utils import log_phase
 
+if TYPE_CHECKING:
+    from .engine import SiftEngine
+    from .filters import SelectionModel, ViewQuery
+
 logger = logging.getLogger("sift.engine")
 
 
 class ViewMixin:
+    if TYPE_CHECKING:
+        files: list[SourceFile]
+        view: ViewQuery | None
+        selection: SelectionModel | None
+        _visible_cache: list[SourceFile] | None
+        _files_under_cache: dict[Path, list[SourceFile]] | None
+        _dir_counts: dict[Path, tuple[int, int]] | None
+        _dir_sizes: dict[Path, int] | None
+        _dirs_with_visible: set[Path] | None
+        _dir_children: dict[Path, set[Path]] | None
+        _dir_mtimes: dict[Path, int] | None
+        _dir_ctimes: dict[Path, int] | None
+        _selection_stats: SelectionStats | None
+        _transform_support_cache: dict[str, frozenset[str]]
+
+        def _require_scan(self, operation: str) -> SiftEngine: ...
+
     def _invalidate_view(self) -> None:
         with log_phase(
             "view_filter.invalidate_view",
@@ -46,7 +68,8 @@ class ViewMixin:
         fields = {"total": len(self.files)}
         with log_phase("view_filter.rebuild_caches", logger, fields):
             with log_phase("view_filter.rebuild_caches.loop", logger, {"total": len(self.files)}):
-                visible = [f for f in self.files if self.view.is_visible(f)]
+                view = cast("ViewQuery", self.view)
+                visible = [f for f in self.files if view.is_visible(f)]
             self._visible_cache = visible
             fields["n_visible"] = len(visible)
 
@@ -82,7 +105,10 @@ class ViewMixin:
                 self._dir_children = dir_children
 
             with log_phase("view_filter.rebuild_caches.stats", logger):
-                self._selection_stats = SelectionStats(visible, self.selection, getattr(self, "_transform_support_cache", None))
+                selection = cast("SelectionModel", self.selection)
+                self._selection_stats = SelectionStats(
+                    visible, selection, getattr(self, "_transform_support_cache", None)
+                )
 
             with log_phase("view_filter.rebuild_caches.counts", logger):
                 self._rebuild_dir_counts()
@@ -90,7 +116,7 @@ class ViewMixin:
     def selection_stats(self) -> SelectionStats:
         if getattr(self, "_selection_stats", None) is None:
             self.visible_files()
-        return self._selection_stats
+        return cast(SelectionStats, self._selection_stats)
 
     def _rebuild_dir_counts(self) -> None:
         """Recompute visible per-directory (total, selected) counts."""
@@ -98,8 +124,9 @@ class ViewMixin:
         counts: dict[Path, list[int]] = {}
         visible_files = self._visible_cache or ()
         file_count = len(visible_files)
+        selection = cast("SelectionModel", self.selection)
         for source_file in visible_files:
-            selected = 1 if source_file.identity in self.selection.selected else 0
+            selected = 1 if source_file.identity in selection.selected else 0
             current = source_file.path.parent
             while True:
                 entry = counts.setdefault(current, [0, 0])
@@ -108,64 +135,67 @@ class ViewMixin:
                 if current == source_file.root or current.parent == current:
                     break
                 current = current.parent
-        self._dir_counts = {
-            directory: tuple(values) for directory, values in counts.items()
-        }
+        self._dir_counts = cast(
+            dict[Path, tuple[int, int]],
+            {directory: tuple(values) for directory, values in counts.items()},
+        )
         duration = (time.perf_counter() - start) * 1000.0
         logger.debug("_rebuild_dir_counts rebuilt for %d files in %.3f ms", file_count, duration)
 
     def set_view_patterns(self, expr: str) -> None:
-        self._require_scan("set_view_patterns").view.set_patterns(expr)
+        view = cast("ViewQuery", self._require_scan("set_view_patterns").view)
+        view.set_patterns(expr)
         self._invalidate_view()
 
     def set_extension_visible(self, ext: str, visible: bool) -> None:
-        self._require_scan("set_extension_visible").view.set_extension_enabled(
-            ext, visible
-        )
+        view = cast("ViewQuery", self._require_scan("set_extension_visible").view)
+        view.set_extension_enabled(ext, visible)
         self._invalidate_view()
 
     def visible_files(self) -> list[SourceFile]:
         if self._visible_cache is None:
             self._rebuild_view_caches()
-        return self._visible_cache
+        return cast(list[SourceFile], self._visible_cache)
 
     def visible_files_under(self, directory: Path) -> list[SourceFile]:
         self.visible_files()
-        return self._files_under_cache.get(directory, [])
+        return cast(dict[Path, list[SourceFile]], self._files_under_cache).get(directory, [])
 
     def dir_counts(self, directory: Path) -> tuple[int, int]:
         if self._visible_cache is None:
             self._rebuild_view_caches()
         elif self._dir_counts is None:
             self._rebuild_dir_counts()
-        return self._dir_counts.get(directory, (0, 0))
+        return cast(dict[Path, tuple[int, int]], self._dir_counts).get(directory, (0, 0))
 
     def dir_size(self, directory: Path) -> int:
         if self._visible_cache is None:
             self._rebuild_view_caches()
-        return self._dir_sizes.get(directory, 0)
+        return cast(dict[Path, int], self._dir_sizes).get(directory, 0)
 
     def dir_mtime(self, directory: Path) -> int:
         if self._visible_cache is None:
             self._rebuild_view_caches()
-        return self._dir_mtimes.get(directory, 0)
+        return cast(dict[Path, int], self._dir_mtimes).get(directory, 0)
 
     def dir_ctime(self, directory: Path) -> int:
         if self._visible_cache is None:
             self._rebuild_view_caches()
-        return self._dir_ctimes.get(directory, 0)
+        return cast(dict[Path, int], self._dir_ctimes).get(directory, 0)
 
     def has_visible_under(self, directory: Path) -> bool:
         self.visible_files()
-        return directory in self._dirs_with_visible
+        return directory in cast(set[Path], self._dirs_with_visible)
 
     def children_of(self, directory: Path) -> tuple[list[Path], list[SourceFile]]:
         """Return visible subdirectories and files directly under *directory*."""
         self.visible_files()
-        subdirs = sorted(self._dir_children.get(directory, set()))
+        dir_children = cast(dict[Path, set[Path]], self._dir_children)
+        files_under = cast(dict[Path, list[SourceFile]], self._files_under_cache)
+        subdirs = sorted(dir_children.get(directory, set()))
         files = [
             source_file
-            for source_file in self._files_under_cache.get(directory, [])
+            for source_file in files_under.get(directory, [])
             if source_file.path.parent == directory
         ]
         return subdirs, files

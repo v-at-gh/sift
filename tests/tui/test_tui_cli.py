@@ -27,9 +27,7 @@ def test_parser_repeatable_include() -> None:
 
 def test_parser_repeatable_exclude_dir() -> None:
     parser = build_parser()
-    args = parser.parse_args(
-        ["--exclude-dir", ".venv", "--exclude-dir", "node_modules"]
-    )
+    args = parser.parse_args(["--exclude-dir", ".venv", "--exclude-dir", "node_modules"])
     assert args.exclude_dir == [".venv", "node_modules"]
 
 

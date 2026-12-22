@@ -40,9 +40,7 @@ def restore_dump(
         seen.add(destination)
 
     if not overwrite:
-        conflicts = [
-            str(destination) for destination, _ in pending if destination.exists()
-        ]
+        conflicts = [str(destination) for destination, _ in pending if destination.exists()]
         if conflicts:
             raise ValueError(
                 f"refusing to overwrite {len(conflicts)} existing file(s); "
