@@ -22,6 +22,7 @@ class ScanConfig:
     exclude_add: list[str] = field(default_factory=list)
     exclude_dirs: list[str] | None = None
     exclude_dirs_add: list[str] = field(default_factory=list)
+    respect_gitignore: bool = True
 
 
 @dataclass
@@ -139,13 +140,14 @@ def _parse_scan(section: dict[str, Any]) -> ScanConfig:
         exclude_add=section.get("exclude_add", []),
         exclude_dirs=section.get("exclude_dirs"),
         exclude_dirs_add=section.get("exclude_dirs_add", []),
+        respect_gitignore=section.get("respect_gitignore", True),
     )
 
 
 def _merge(into: SiftConfig, data: dict[str, Any]) -> None:
     if "scan" in data:
         new_scan = _parse_scan(data["scan"])
-        for attr in ("roots", "presets", "include", "exclude", "exclude_dirs"):
+        for attr in ("roots", "presets", "include", "exclude", "exclude_dirs", "respect_gitignore"):
             value = getattr(new_scan, attr)
             if value is not None:
                 setattr(into.scan, attr, value)
@@ -203,6 +205,7 @@ def apply_scan_cli_overrides(
     include: list[str] | None,
     exclude: list[str] | None,
     exclude_dirs: list[str] | None,
+    no_gitignore: bool = False,
 ) -> None:
     """Overlay CLI scan flags on the config; CLI values replace config/presets.
 
@@ -223,6 +226,8 @@ def apply_scan_cli_overrides(
     if exclude_dirs is not None:
         config.scan.exclude_dirs = parse_patterns(exclude_dirs)
         config.scan.exclude_dirs_add = []
+    if no_gitignore:
+        config.scan.respect_gitignore = False
 
 
 def resolve_save_target(cwd: Path | None = None) -> Path:

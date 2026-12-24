@@ -191,3 +191,15 @@ def test_save_view_columns_corrupted_file(tmp_path: Path) -> None:
     with pytest.raises(ValueError, match="cannot parse existing TOML"):
         save_view_columns({"table": ["name"]}, path=target)
     assert target.read_text(encoding="utf-8") == "invalid [[ toml syntax"
+
+
+def test_scan_config_respect_gitignore_toml_parsing(tmp_path: Path) -> None:
+    target = tmp_path / ".sift.toml"
+    target.write_text("[scan]\nrespect_gitignore = false\n", encoding="utf-8")
+    cfg = load_config(cwd=tmp_path)
+    assert cfg.scan.respect_gitignore is False
+
+
+def test_scan_config_respect_gitignore_default(tmp_path: Path) -> None:
+    cfg_default = load_config(cwd=tmp_path)
+    assert cfg_default.scan.respect_gitignore is True

@@ -10,6 +10,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from ..cache import Cache
+from .gitignore import GitIgnoreFilter
 
 DEFAULT_EXCLUDE_DIRS = [
     ".git",
@@ -113,6 +114,7 @@ def collect_files(
     exclude_patterns: list[str] | None = None,
     exclude_dir_patterns: list[str] | None = None,
     cache: Cache | None = None,
+    respect_gitignore: bool = True,
 ) -> list[SourceFile]:
     if not include_patterns:
         include_patterns = ["*"]
@@ -127,12 +129,18 @@ def collect_files(
     except OSError:
         output_resolved = output_path
 
+    gitignore_filters = {
+        root: GitIgnoreFilter(root) if respect_gitignore else None for root in roots
+    }
+
     def walk(root: Path, directory: Path) -> None:
         try:
             with os.scandir(directory) as iterator:
                 entries = list(iterator)
         except OSError as exc:
             raise OSError(f"cannot read directory {directory}: {exc}") from exc
+
+        gi_filter = gitignore_filters.get(root)
 
         for entry in entries:
             path = Path(entry.path)
@@ -143,11 +151,15 @@ def collect_files(
                 raise OSError(f"cannot stat {path}: {exc}") from exc
 
             if _stat.S_ISDIR(st.st_mode):
+                if gi_filter is not None and gi_filter.match(path, is_dir=True):
+                    continue
                 if not glob_matches(entry.name, relative, exclude_dir_patterns):
                     walk(root, path)
                 continue
 
             if not _stat.S_ISREG(st.st_mode):
+                continue
+            if gi_filter is not None and gi_filter.match(path, is_dir=False):
                 continue
             if glob_matches(entry.name, relative, exclude_patterns):
                 continue

@@ -81,3 +81,35 @@ def test_metadata_populated(tmp_path: Path) -> None:
     files = collect_files([root], include_patterns=["*.py"])
     assert files[0].mtime_ns > 0
     assert files[0].ctime_ns > 0
+
+
+def test_collect_files_with_gitignore_enabled(tmp_path: Path) -> None:
+    (tmp_path / "a.py").write_text("a", encoding="utf-8")
+    (tmp_path / "b.pyc").write_text("b", encoding="utf-8")
+    (tmp_path / ".gitignore").write_text("*.pyc\n", encoding="utf-8")
+    files = collect_files([tmp_path], respect_gitignore=True)
+    names = {f.path.name for f in files}
+    assert "a.py" in names
+    assert "b.pyc" not in names
+
+
+def test_collect_files_with_gitignore_disabled(tmp_path: Path) -> None:
+    (tmp_path / "a.py").write_text("a", encoding="utf-8")
+    (tmp_path / "b.pyc").write_text("b", encoding="utf-8")
+    (tmp_path / ".gitignore").write_text("*.pyc\n", encoding="utf-8")
+    files = collect_files([tmp_path], respect_gitignore=False)
+    names = {f.path.name for f in files}
+    assert "a.py" in names
+    assert "b.pyc" in names
+
+
+def test_collect_files_gitignore_excludes_directory(tmp_path: Path) -> None:
+    (tmp_path / "a.py").write_text("a", encoding="utf-8")
+    build = tmp_path / "build"
+    build.mkdir()
+    (build / "x.py").write_text("x", encoding="utf-8")
+    (tmp_path / ".gitignore").write_text("build/\n", encoding="utf-8")
+    files = collect_files([tmp_path], respect_gitignore=True)
+    names = {f.path.name for f in files}
+    assert "a.py" in names
+    assert "x.py" not in names

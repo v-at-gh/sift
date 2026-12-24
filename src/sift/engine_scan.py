@@ -38,6 +38,7 @@ class ScanMixin:
                 exclude_patterns=options.exclude_patterns,
                 exclude_dir_patterns=options.exclude_dir_patterns,
                 cache=cache,
+                respect_gitignore=options.respect_gitignore,
             )
             if cache is not None:
                 cache.prune()

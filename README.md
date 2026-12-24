@@ -97,6 +97,7 @@ exclude = []                     # default: None
 exclude_add = []                 # default: []
 exclude_dirs = [".git", ".hg", ".svn", ".idea", ".gradle", ".venv", "venv", "env", "node_modules", "build", "dist", "target", "__pycache__", ".pytest_cache", ".mypy_cache", ".ruff_cache", "site-packages"] # default: None
 exclude_dirs_add = []            # default: []
+respect_gitignore = true         # default: true
 
 [dump]
 file_format = "{opener}\n{content}{closer}\n" # default: same value
@@ -237,6 +238,7 @@ options:
 | `--strip-leading-whitespace` | Off. | Strips leading whitespace except from formats treated as unsafe. |
 | `--restore DUMP TARGET` | Not selected. | Restores entries and ignores source directory arguments. |
 | `--force` | Off. | Allows overwriting files with `--restore`. |
+| `--no-gitignore` | Off. | Disables respecting `.gitignore` rules during file scanning. |
 
 The `store_true` flags default to false, and output/template parser defaults are `None` (`src/sift/cli.py:33-84`). The command requires a source directory for scanning and an output mode (`src/sift/cli.py:89-107`).
 

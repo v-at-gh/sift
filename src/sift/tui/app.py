@@ -135,6 +135,7 @@ class SiftApp(ScanMixin, ActionsMixin, EventLogicMixin, DumpMixin, App[None]):
             exclude_dirs,
             self._config.cache.path,
             self._config.cache.enabled,
+            self._config.scan.respect_gitignore,
         )
         if self.size.width < 80:
             self.query_one("#extensions-pane").add_class("-hidden")

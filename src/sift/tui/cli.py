@@ -49,6 +49,11 @@ def build_parser() -> argparse.ArgumentParser:
         metavar="LEVEL",
         help="Enable debug logging (debug, trace). Logs to ~/.cache/sift/sift-debug.log or SIFT_DEBUG_LOG.",
     )
+    parser.add_argument(
+        "--no-gitignore",
+        action="store_true",
+        help="Do not apply .gitignore rules when scanning files.",
+    )
     return parser
 
 
@@ -69,6 +74,7 @@ def main(argv: list[str] | None = None) -> int:
         include=args.include,
         exclude=args.exclude,
         exclude_dirs=args.exclude_dir,
+        no_gitignore=args.no_gitignore,
     )
 
     SiftApp(roots, config=config).run()
