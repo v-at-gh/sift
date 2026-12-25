@@ -1,6 +1,8 @@
 | [Русский](README.ru.md) |
 
-***WARNING: This application is currently under active development (Alpha release). Features may change, and bugs may exist. Use with caution!***
+***WARNING: This application is currently under active development (Alpha release).  
+Features may change, and bugs may exist.  
+Use with caution!***
 
 # Source package reference
 
@@ -75,10 +77,11 @@ The package initializer exposes the package version as `0.0.1` through `__versio
 
 The `core/` package split isolates filesystem operations, code content transformations, and dump creation into dedicated modules:
 
-*   **`core/files.py`**: `SourceFile` carries the physical path, scan root, root-relative path, size, `mtime_ns`, and `ctime_ns`. `collect_files` walks roots with `os.scandir`, obtains metadata with `follow_symlinks=False`, filters directories and files, records metadata through an optional cache, and stores the stat times in each `SourceFile`. It excludes non-regular files and does not follow symlinks. `is_binary` considers a file binary when its first 8192 bytes contain a NUL byte.
+*   **`core/files.py`**: `SourceFile` carries the physical path, scan root, root-relative path, size, `mtime_ns`, and `ctime_ns`. `collect_files` walks roots with `os.scandir`, obtains metadata with `follow_symlinks=False`, filters directories and files, records metadata through an optional cache, and stores the stat times in each `SourceFile`. It excludes non-regular files, respects `.gitignore` rules when `respect_gitignore=True`, and does not follow symlinks. `is_binary` considers a file binary when its first 8192 bytes contain a NUL byte.
+*   **`core/gitignore.py`**: `GitIgnoreSpec` parses root and nested `.gitignore` rules via `pathspec`, managing directory exclusion matching, pattern negations (`!`), and nested ignore hierarchies across scanned source trees.
 *   **`core/transforms/`**: Transformation implementations are grouped by format/language: `python.py`, `kotlin.py`, `c_style.py` (Dart, Java, C/C++, and Go), `rust.py`, `json_transform.py`, and `whitespace.py`. `dispatch.py` selects comment/documentation handlers, while `pipeline.py` applies documentation removal, comment removal, JSON compaction, and safe leading-whitespace stripping in that order. The package initializer preserves the `core.transforms` API. `strip_is_unsafe` prevents leading-whitespace stripping for Python, YAML, Make, Markdown, and reStructuredText suffixes and Makefile names. Parser-backed Python, Kotlin, and JSON transforms report syntax errors with file and source locations; the dump pipeline records these per file and writes that file unmodified.
 *   **`core/dump.py`**: `write_dump_stream` obtains transformed content and delegates entry boundary construction to `make_markers`. A read error skips a file; a transform `ValueError` records a transform error and writes the original content. `write_dump_atomic` writes a temporary sibling file and replaces the target after a completed stream write.
-*   **`core/__init__.py`**: Re-exports all public entities from `files`, `transforms`, and `dump`.
+*   **`core/__init__.py`**: Re-exports all public entities from `files`, `gitignore`, `transforms`, and `dump`.
 
 ### `cache.py`
 

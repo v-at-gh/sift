@@ -1,6 +1,8 @@
 | [Русский](README.ru.md) |
 
-***WARNING: This application is currently under active development (Alpha release). Features may change, and bugs may exist. Use with caution!***
+***WARNING: This application is currently under active development (Alpha release).  
+Features may change, and bugs may exist.  
+Use with caution!***
 
 # TUI flow
 

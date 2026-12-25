@@ -1,4 +1,4 @@
-"""Abstract ViewHost container and TabbedViewHost implementation for SIFT TUI."""
+"""Abstract ViewHost container, TabbedViewHost, and PanesViewHost implementations for SIFT TUI."""
 
 from __future__ import annotations
 
@@ -8,6 +8,7 @@ from textual import on
 from textual.app import ComposeResult
 from textual.containers import Container
 from textual.css.query import NoMatches
+from textual.events import Focus
 from textual.message import Message
 from textual.widget import Widget
 from textual.widgets import TabbedContent, TabPane
@@ -120,3 +121,61 @@ class TabbedViewHost(ViewHost):
 
     def previous_view(self) -> Widget | None:
         return self._tab_to_widget.get(self._previous_tab)
+
+
+class PanesViewHost(ViewHost):
+    """Multi-pane implementation of ViewHost displaying views side-by-side."""
+
+    def __init__(
+        self,
+        *,
+        view_specs: list[tuple[str, str, Widget]],
+        id: str | None = None,
+    ) -> None:
+        super().__init__(id=id)
+        self._specs = view_specs
+        self._widgets: list[Widget] = [widget for _, _, widget in view_specs]
+        self._widget_set: set[Widget] = set(self._widgets)
+        self._active_view: Widget | None = self._widgets[0] if self._widgets else None
+        self._previous_view: Widget | None = self._widgets[0] if self._widgets else None
+
+    def compose(self) -> ComposeResult:
+        for _, _, widget in self._specs:
+            yield widget
+
+    @on(Focus)
+    def _on_focus(self, event: Focus) -> None:
+        target = getattr(event, "sender", None)
+        pane = self._find_pane(target)
+        if pane is not None and pane in self._widget_set and pane != self._active_view:
+            self._previous_view = self._active_view
+            self._active_view = pane
+            self.post_message(self.ViewActivated(pane))
+
+    def _find_pane(self, widget: Widget | None) -> Widget | None:
+        curr: Widget | None = widget
+        while curr is not None and curr != self:
+            if curr in self._widget_set:
+                return curr
+            curr = curr.parent if isinstance(curr.parent, Widget) else None
+        return None
+
+    def iter_visible_views(self) -> Iterable[Widget]:
+        yield from self._widgets
+
+    def current_active_view(self) -> Widget | None:
+        return self._active_view
+
+    def focus_view(self, view: Widget) -> None:
+        self.set_active_view(view)
+
+    def set_active_view(self, view: Widget) -> None:
+        if view in self._widget_set:
+            if view != self._active_view:
+                self._previous_view = self._active_view
+                self._active_view = view
+            view.focus()
+            self.post_message(self.ViewActivated(view))
+
+    def previous_view(self) -> Widget | None:
+        return self._previous_view
