@@ -98,3 +98,22 @@ def test_restore_conflicts_with_output(
     with pytest.raises(SystemExit) as exc:
         cli.main(["--restore", str(out), str(tmp_path / "t"), "-o", str(tmp_path / "x")])
     assert exc.value.code == 2
+
+
+def test_cli_no_gitignore_flag(tmp_path: Path, isolated_home: Path) -> None:
+    root = tmp_path / "src"
+    root.mkdir()
+    (root / "a.py").write_text("a", encoding="utf-8")
+    (root / "b.pyc").write_text("b", encoding="utf-8")
+    (root / ".gitignore").write_text("*.pyc\n", encoding="utf-8")
+
+    out = tmp_path / "out.txt"
+    rc = cli.main([str(root), "-o", str(out), "--include", "*"])
+    assert rc == 0
+    text = out.read_text(encoding="utf-8")
+    assert "b.pyc" not in text
+
+    rc = cli.main([str(root), "-o", str(out), "--include", "*", "--no-gitignore"])
+    assert rc == 0
+    text = out.read_text(encoding="utf-8")
+    assert "b.pyc" in text

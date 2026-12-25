@@ -74,6 +74,11 @@ def build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="with --restore: overwrite existing files (default: refuse)",
     )
+    parser.add_argument(
+        "--no-gitignore",
+        action="store_true",
+        help="Do not apply .gitignore rules when scanning files.",
+    )
     return parser
 
 
@@ -137,7 +142,9 @@ def _run_dump(args: argparse.Namespace, parser: argparse.ArgumentParser) -> int:
         cache_path=config.cache.path,
         use_cache=config.cache.enabled,
     )
-    files = engine.scan(ScanOptions(include, exclude, exclude_dirs))
+    files = engine.scan(
+        ScanOptions(include, exclude, exclude_dirs, respect_gitignore=config.scan.respect_gitignore)
+    )
 
     if args.dry_run:
         return _print_dry_run(engine, files, output_path, config.dump.absolute_paths)
@@ -167,6 +174,7 @@ def _apply_cli_overrides(config: SiftConfig, args: argparse.Namespace) -> None:
         include=args.include,
         exclude=args.exclude,
         exclude_dirs=args.exclude_dir,
+        no_gitignore=args.no_gitignore,
     )
     if args.file_format:
         config.dump.file_format = expand_format_escapes(args.file_format)

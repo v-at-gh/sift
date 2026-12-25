@@ -34,7 +34,7 @@ jobs:
           cache-dependency-glob: |
             **/pyproject.toml
             **/uv.lock
-          python-version: "3.12"
+          python-version: "3.14"
       - run: uv sync --locked --all-groups --extra kotlin
       - run: uv run ruff check src/ tests/
       - run: uv run ruff format --check src/ tests/
@@ -57,7 +57,7 @@ jobs:
           cache-dependency-glob: |
             **/pyproject.toml
             **/uv.lock
-          python-version: "3.12"
+          python-version: "3.14"
       - run: uv sync --locked --all-groups --extra kotlin
       - run: uv run mypy src/sift tests
 

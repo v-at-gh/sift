@@ -44,10 +44,26 @@ class ScanMixin:
         def _update_summary(self) -> None: ...
 
     @work(thread=True, exclusive=True, name="scan-files")
-    def _scan_worker(self, roots, include, exclude, exclude_dirs, cache_path, use_cache):
+    def _scan_worker(
+        self,
+        roots,
+        include,
+        exclude,
+        exclude_dirs,
+        cache_path,
+        use_cache,
+        respect_gitignore=True,
+    ):
         try:
             engine = SiftEngine(roots, cache_path=cache_path, use_cache=use_cache)
-            engine.scan(ScanOptions(include, exclude, exclude_dirs))
+            engine.scan(
+                ScanOptions(
+                    include,
+                    exclude,
+                    exclude_dirs,
+                    respect_gitignore=respect_gitignore,
+                )
+            )
         except (OSError, ValueError) as exc:
             self.call_from_thread(self._scan_failed, str(exc))
             return

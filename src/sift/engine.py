@@ -21,6 +21,7 @@ class ScanOptions:
     include_patterns: list[str] = field(default_factory=list)
     exclude_patterns: list[str] = field(default_factory=list)
     exclude_dir_patterns: list[str] = field(default_factory=list)
+    respect_gitignore: bool = True
 
 
 @dataclass

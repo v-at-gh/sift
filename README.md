@@ -2,7 +2,9 @@
 
 | [Русский](README.ru.md) |
 
-***WARNING: This application is currently under active development (Alpha release). Features may change, and bugs may exist. Use with caution!***
+***WARNING: This application is currently under active development (Alpha release).  
+Features may change, and bugs may exist.  
+Use with caution!***
 
 SIFT's Interactive File Trawler scans source trees, lets you select files, and writes them into a marked dump with optional content transformations.
 
@@ -97,6 +99,7 @@ exclude = []                     # default: None
 exclude_add = []                 # default: []
 exclude_dirs = [".git", ".hg", ".svn", ".idea", ".gradle", ".venv", "venv", "env", "node_modules", "build", "dist", "target", "__pycache__", ".pytest_cache", ".mypy_cache", ".ruff_cache", "site-packages"] # default: None
 exclude_dirs_add = []            # default: []
+respect_gitignore = true         # default: true
 
 [dump]
 file_format = "{opener}\n{content}{closer}\n" # default: same value
@@ -146,16 +149,16 @@ The supported environment variables are `SIFT_SCAN_PRESETS`, `SIFT_CACHE_PATH`, 
 
 The names and patterns below are read from `PRESETS` in `src/sift/presets.py:12-21`.
 
-| Preset | Files or directories named by the preset |
-| --- | --- |
-| `base` | Excludes common version-control, environment, build, cache, dependency, and package directories. |
-| `python` | Includes `*.py` and `*.pyi`. |
-| `javascript` | Includes `*.js`, `*.mjs`, and `*.cjs`. |
-| `typescript` | Includes `*.ts` and `*.tsx`. |
-| `android` | Includes `*.kt`, `*.kts`, `*.java`, and `*.xml`. |
-| `go` | Includes `*.go`, `go.mod`, and `go.sum`. |
-| `swift` | Includes `*.swift`. |
-| `csharp` | Includes `*.cs` and `*.csproj`. |
+| Preset       | Files or directories named by the preset                                                         |
+| ------------ | ------------------------------------------------------------------------------------------------ |
+| `base`       | Excludes common version-control, environment, build, cache, dependency, and package directories. |
+| `python`     | Includes `*.py` and `*.pyi`.                                                                     |
+| `javascript` | Includes `*.js`, `*.mjs`, and `*.cjs`.                                                           |
+| `typescript` | Includes `*.ts` and `*.tsx`.                                                                     |
+| `android`    | Includes `*.kt`, `*.kts`, `*.java`, and `*.xml`.                                                 |
+| `go`         | Includes `*.go`, `go.mod`, and `go.sum`.                                                         |
+| `swift`      | Includes `*.swift`.                                                                              |
+| `csharp`     | Includes `*.cs` and `*.csproj`.                                                                  |
 
 Compose presets by naming them in `.sift.toml`:
 
@@ -219,24 +222,25 @@ options:
                         refuse)
 ```
 
-| Flag | Default | Use |
-| --- | --- | --- |
-| `DIR ...` | Required for scanning. | Names one or more source directories. |
-| `-h`, `--help` | Not applicable. | Prints help and exits. |
-| `-o`, `--output FILE` | None. | Writes a dump file; required unless `--stdout` or `--dry-run` is set. |
-| `--dry-run` | Off. | Lists matches without writing a dump. |
-| `--stdout` | Off. | Writes the dump to standard output. |
-| `--exclude GLOB[,GLOB...]` | Config and resolved preset value. | Excludes matching files. |
-| `--exclude-dir GLOB[,GLOB...]` | Config and resolved preset value. | Excludes matching directories. |
-| `--include GLOB[,GLOB...]` | Config and resolved preset value. | Restricts output to matching files. |
-| `--file-format`, `--separator-format TEMPLATE` | `DumpConfig.file_format`. | Sets the per-file output template. |
-| `--absolute-paths`, `--absolute-path` | Off. | Uses absolute paths in entry markers. |
-| `--remove-comments` | Off. | Removes comments for supported file types. |
-| `--remove-docs` | Off. | Removes docstrings or documentation comments for supported file types. |
-| `--compact-json` | Off. | Removes insignificant whitespace from JSON. |
-| `--strip-leading-whitespace` | Off. | Strips leading whitespace except from formats treated as unsafe. |
-| `--restore DUMP TARGET` | Not selected. | Restores entries and ignores source directory arguments. |
-| `--force` | Off. | Allows overwriting files with `--restore`. |
+| Flag                                           | Default                           | Use                                                                    |
+| ---------------------------------------------- | --------------------------------- | ---------------------------------------------------------------------- |
+| `DIR ...`                                      | Required for scanning.            | Names one or more source directories.                                  |
+| `-h`, `--help`                                 | Not applicable.                   | Prints help and exits.                                                 |
+| `-o`, `--output FILE`                          | None.                             | Writes a dump file; required unless `--stdout` or `--dry-run` is set.  |
+| `--dry-run`                                    | Off.                              | Lists matches without writing a dump.                                  |
+| `--stdout`                                     | Off.                              | Writes the dump to standard output.                                    |
+| `--exclude GLOB[,GLOB...]`                     | Config and resolved preset value. | Excludes matching files.                                               |
+| `--exclude-dir GLOB[,GLOB...]`                 | Config and resolved preset value. | Excludes matching directories.                                         |
+| `--include GLOB[,GLOB...]`                     | Config and resolved preset value. | Restricts output to matching files.                                    |
+| `--file-format`, `--separator-format TEMPLATE` | `DumpConfig.file_format`.         | Sets the per-file output template.                                     |
+| `--absolute-paths`, `--absolute-path`          | Off.                              | Uses absolute paths in entry markers.                                  |
+| `--remove-comments`                            | Off.                              | Removes comments for supported file types.                             |
+| `--remove-docs`                                | Off.                              | Removes docstrings or documentation comments for supported file types. |
+| `--compact-json`                               | Off.                              | Removes insignificant whitespace from JSON.                            |
+| `--strip-leading-whitespace`                   | Off.                              | Strips leading whitespace except from formats treated as unsafe.       |
+| `--restore DUMP TARGET`                        | Not selected.                     | Restores entries and ignores source directory arguments.               |
+| `--force`                                      | Off.                              | Allows overwriting files with `--restore`.                             |
+| `--no-gitignore`                               | Off.                              | Disables respecting `.gitignore` rules during file scanning.           |
 
 The `store_true` flags default to false, and output/template parser defaults are `None` (`src/sift/cli.py:33-84`). The command requires a source directory for scanning and an output mode (`src/sift/cli.py:89-107`).
 
@@ -287,13 +291,13 @@ options:
   --force     overwrite existing files (default: refuse)
 ```
 
-| Argument or flag | Default | Use |
-| --- | --- | --- |
-| `dump` | Required. | Selects the dump to read. |
-| `target` | Required. | Selects the directory to write into. |
-| `-h`, `--help` | Not applicable. | Prints help and exits. |
-| `--dry-run` | Off. | Prints paths without writing. |
-| `--force` | Off. | Allows existing files to be overwritten. |
+| Argument or flag | Default         | Use                                      |
+| ---------------- | --------------- | ---------------------------------------- |
+| `dump`           | Required.       | Selects the dump to read.                |
+| `target`         | Required.       | Selects the directory to write into.     |
+| `-h`, `--help`   | Not applicable. | Prints help and exits.                   |
+| `--dry-run`      | Off.            | Prints paths without writing.            |
+| `--force`        | Off.            | Allows existing files to be overwritten. |
 
 The restore parser defines both flags as `store_true`, so they are false when absent (`src/sift/restore_cli.py:18-27`).
 
@@ -315,28 +319,28 @@ See the keybinding table under [TUI keybindings](#tui-keybindings).
 
 These defaults are fields of `KeysConfig` (`src/sift/config.py:45-68`). Configure a binding by its field name under `[keys]`.
 
-| Key | Action | `KeysConfig` field |
-| --- | --- | --- |
-| `x` | Toggle the current tree file or directory. | `toggle` |
-| `X` | Toggle visibility for the current extension. | `toggle_visibility` |
-| `e` | Show or hide Extensions. | `toggle_extensions` |
-| `a` | Show or hide Actions. | `toggle_actions` |
-| `u` | Toggle human-readable size units. | `toggle_units` |
-| `f` | Focus the view filter. | `focus_view_filter` |
-| `s` | Focus the selection filter. | `focus_selection_filter` |
-| `ctrl+tab` | Switch between Tree and Table. | `next_view` |
-| `1` | Show Tree. | `show_tree` |
-| `2` | Show Table. | `show_table` |
-| `3` | Show Preview. | `show_preview` |
-| `4` | Show Log. | `show_log` |
-| `o` | Open Preview for the current file, or return to the prior tab. | `open_preview` |
-| `j`, `ctrl+n` | Move down in a list. | `down_vim`, `down_emacs` |
-| `k`, `ctrl+p` | Move up in a list. | `up_vim`, `up_emacs` |
-| `h` | Collapse the current Tree directory, or move to its parent. | `tree_left` |
-| `l` | Expand the current Tree directory. | `tree_right` |
-| `H` | Collapse expanded Tree directories to the root. | `tree_collapse_all` |
-| `w` | Toggle Preview line wrapping. | `preview_wrap` |
-| `q` | Quit. | `quit` |
+| Key           | Action                                                      | `KeysConfig` field       |
+| ------------- | ----------------------------------------------------------- | ------------------------ |
+| `x`           | Toggle the current tree file or directory.                  | `toggle`                 |
+| `X`           | Toggle visibility for the current extension.                | `toggle_visibility`      |
+| `e`           | Show or hide Extensions.                                    | `toggle_extensions`      |
+| `a`           | Show or hide Actions.                                       | `toggle_actions`         |
+| `u`           | Toggle human-readable size units.                           | `toggle_units`           |
+| `f`           | Focus the view filter.                                      | `focus_view_filter`      |
+| `s`           | Focus the selection filter.                                 | `focus_selection_filter` |
+| `ctrl+tab`    | Switch between Tree and Table.                              | `next_view`              |
+| `1`           | Show Tree.                                                  | `show_tree`              |
+| `2`           | Show Table.                                                 | `show_table`             |
+| `3`           | Show Preview.                                               | `show_preview`           |
+| `4`           | Show Log.                                                   | `show_log`               |
+| `o`           | Preview for the current file, or return to the prior tab.   | `open_preview`           |
+| `j`, `ctrl+n` | Move down in a list.                                        | `down_vim`, `down_emacs` |
+| `k`, `ctrl+p` | Move up in a list.                                          | `up_vim`, `up_emacs`     |
+| `h`           | Collapse the current Tree directory, or move to its parent. | `tree_left`              |
+| `l`           | Expand the current Tree directory.                          | `tree_right`             |
+| `H`           | Collapse expanded Tree directories to the root.             | `tree_collapse_all`      |
+| `w`           | Toggle Preview line wrapping.                               | `preview_wrap`           |
+| `q`           | Quit.                                                       | `quit`                   |
 
 When Preview has focus, `j`, `k`, `ctrl+n`, `ctrl+p`, `ctrl+f`, `ctrl+b`, `g`, `G`, `h`, and `l` scroll it. The preview scroll handling is implemented in `PreviewPane.on_key` (`src/sift/tui/widgets/preview.py:64-90`). `enter` expands or collapses a Tree directory and toggles a file selection (`src/sift/tui/widgets/file_tree.py:345-358`). `ctrl+q` is a hard-coded ignored binding (`src/sift/tui/bindings.py:40`).
 
@@ -377,4 +381,5 @@ Run the test suite:
 uv run pytest
 ```
 
-See [tests/README.md](tests/README.md) for fixtures and the test map. See [src/sift/README.md](src/sift/README.md) for architecture and module contracts.
+See [tests/README.md](tests/README.md) for fixtures and the test map.  
+See [src/sift/README.md](src/sift/README.md) for architecture and module contracts.
