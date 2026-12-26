@@ -32,6 +32,10 @@ class ActionsMixin:
 
         def query_one(self, *args: Any, **kwargs: Any) -> Any: ...
 
+        def call_after_refresh(self, *args: Any, **kwargs: Any) -> Any: ...
+
+        def _toggle_extension(self, extension: str) -> None: ...
+
         def push_screen(self, *args: Any, **kwargs: Any) -> Any: ...
 
         def exit(self, *args: Any, **kwargs: Any) -> Any: ...
@@ -39,16 +43,34 @@ class ActionsMixin:
     def action_toggle_help(self) -> None:
         pass
 
-    def action_toggle_sidebar(self) -> None:
-        pane = self.query_one("#extensions-pane")
-        if "-hidden" in pane.classes:
-            pane.remove_class("-hidden")
-        else:
-            pane.add_class("-hidden")
+    def action_toggle_visibility(self) -> None:
+        if isinstance(self.focused, Input):
+            return
+        ext = None
+        focused_id = self.focused.id if self.focused else ""
+        if focused_id == "extensions-table":
+            ext = self.query_one(ExtensionsPane).current_extension()
+        elif focused_id in {v.id for v in getattr(self, "file_views", [])}:
+            target_view = next((view for view in self.file_views if view.id == focused_id), None)
+            if target_view is not None:
+                source_file = target_view.current_file()
+                ext = source_file.extension if source_file is not None else None
+        if ext is not None:
+            self._toggle_extension(ext)
+
+    def action_toggle_extensions(self) -> None:
+        if isinstance(self.focused, Input):
+            return
+        pane = self.query_one(ExtensionsPane)
+        pane.set_hidden(not pane.is_hidden())
+        self.call_after_refresh(self._focus_active_view)
 
     def action_toggle_actions(self) -> None:
+        if isinstance(self.focused, Input):
+            return
         pane = self.query_one(ActionsPane)
-        pane.set_hidden(not pane.is_hidden)
+        pane.set_hidden(not pane.is_hidden())
+        self.call_after_refresh(self._focus_active_view)
 
     def action_toggle_current(self) -> None:
         if isinstance(self.focused, Input):

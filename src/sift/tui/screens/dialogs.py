@@ -162,7 +162,7 @@ class SettingsModalScreen(ModalScreen[bool]):
         align: right middle;
     }
     #settings-buttons Button { margin-left: 1; }
-    .view-section { border: solid $panel; padding: 1; margin-bottom: 1; }
+    .view-section { height: auto; border: solid $panel; padding: 1; margin-bottom: 1; }
     .view-heading { text-style: bold; margin-bottom: 1; color: $accent; }
     .column-row { height: 3; align: left middle; margin-bottom: 0; }
     .col-label { width: 35; }
