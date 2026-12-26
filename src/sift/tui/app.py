@@ -3,12 +3,17 @@
 from __future__ import annotations
 
 import logging
+from collections.abc import Mapping
 from pathlib import Path
 
 from textual import on
+from textual.actions import ActionParseResult
 from textual.app import App, ComposeResult
 from textual.containers import Horizontal
 from textual.css.query import NoMatches
+from textual.dom import DOMNode
+from textual.events import Key
+from textual.widget import Widget
 from textual.widgets import (
     Button,
     Footer,
@@ -19,7 +24,7 @@ from textual.widgets import (
     TabPane,
 )
 
-from sift.logging_utils import TRACE, log_phase
+from sift.logging_utils import TRACE, log_phase, trace
 
 from ..config import SiftConfig, load_config, resolve_scan
 from ..engine import SiftEngine
@@ -73,8 +78,8 @@ class SiftApp(ScanMixin, ActionsMixin, EventLogicMixin, DumpMixin, App[None]):
             self._bindings.bind(
                 b.key, b.action, b.description or "", show=b.show, priority=b.priority
             )
-        self._bindings.bind("ctrl+,", "open_settings", "Settings", show=True)
-        self._bindings.bind("ctrl+shift+,", "open_config_viewer", "Config", show=True)
+        self._bindings.bind("ctrl+comma", "open_settings", "Settings", show=True)
+        self._bindings.bind("ctrl+shift+comma", "open_config_viewer", "Config", show=True)
         self._roots = roots or []
         self.engine: SiftEngine | None = None
         self.file_views: list[FileView] = []
@@ -86,6 +91,22 @@ class SiftApp(ScanMixin, ActionsMixin, EventLogicMixin, DumpMixin, App[None]):
         self._view_filter_timer = None
         self._match_count_timer = None
         self._previous_tab = "tree-tab"
+
+    async def run_action(
+        self,
+        action: str | ActionParseResult,
+        default_namespace: DOMNode | None = None,
+        namespaces: Mapping[str, DOMNode] | None = None,
+    ) -> bool:
+        if logger.isEnabledFor(TRACE):
+            action_name = action if isinstance(action, str) else action[1]
+            trace(
+                logger,
+                "action.dispatch name=%s focused=%s",
+                action_name,
+                _widget_description(self.focused),
+            )
+        return await super().run_action(action, default_namespace, namespaces)
 
     # --- composition ---
 
@@ -215,6 +236,15 @@ class SiftApp(ScanMixin, ActionsMixin, EventLogicMixin, DumpMixin, App[None]):
         pane.title = f"Log ({n})" if n else "Log"
 
     def on_button_pressed(self, event: Button.Pressed) -> None:
+        if logger.isEnabledFor(TRACE):
+            button = event.button
+            trace(
+                logger,
+                "button.pressed id=%s class=%s focused=%s",
+                button.id or "-",
+                type(button).__name__,
+                _widget_description(self.focused),
+            )
         if event.button.id == "apply-add":
             self._apply_selection("add")
         elif event.button.id == "apply-replace":
@@ -225,6 +255,20 @@ class SiftApp(ScanMixin, ActionsMixin, EventLogicMixin, DumpMixin, App[None]):
             self._build_dump()
         elif event.button.id == "quit-button":
             self.exit()
+
+    def on_key(self, event: Key) -> None:
+        if logger.isEnabledFor(TRACE):
+            if any(
+                event.key in bindings.key_to_bindings
+                for _, bindings in self.screen._modal_binding_chain
+            ):
+                return
+            trace(
+                logger,
+                "key.unbound key=%s focused=%s",
+                event.key,
+                _widget_description(self.focused),
+            )
 
     @on(Input.Changed)
     def on_filter_changed(self, event: Input.Changed) -> None:
