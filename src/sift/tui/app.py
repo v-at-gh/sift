@@ -50,6 +50,13 @@ from .widgets import (
 
 logger = logging.getLogger("sift.tui")
 
+
+def _widget_description(widget: Widget | None) -> str:
+    if widget is None:
+        return "none"
+    return f"{widget.id or '-'}:{type(widget).__name__}"
+
+
 # --- main app ---
 
 
