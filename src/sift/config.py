@@ -71,6 +71,7 @@ class KeysConfig:
     tree_collapse_all: str = "H"
     preview_wrap: str = "w"
     quit: str = "q"
+    command_palette: str = "colon"
 
 
 @dataclass

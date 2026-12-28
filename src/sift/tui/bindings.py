@@ -33,5 +33,6 @@ def build_bindings(keys: KeysConfig) -> list[Binding]:
         Binding(keys.show_preview, "show_preview", show=False),
         Binding(keys.show_log, "show_log", show=False),
         Binding(keys.quit, "quit_app", "Quit"),
+        Binding(keys.command_palette, "open_command_palette", "Command palette"),
         Binding("ctrl+q", "ignore_ctrl_q", show=False, priority=True),
     ]

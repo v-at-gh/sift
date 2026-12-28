@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from dataclasses import asdict
+from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any, ClassVar
 
@@ -12,7 +12,8 @@ from textual.app import ComposeResult
 from textual.binding import Binding
 from textual.containers import Horizontal, Vertical
 from textual.screen import ModalScreen
-from textual.widgets import Button, Input, Label, TextArea
+from textual.widgets import Button, Input, Label, OptionList, TextArea
+from textual.widgets.option_list import Option
 
 from ...config import (
     SiftConfig,
@@ -394,3 +395,113 @@ class ConfigViewerModalScreen(ModalScreen[None]):
 
     def action_close(self) -> None:
         self.dismiss(None)
+
+
+@dataclass
+class CommandInfo:
+    name: str
+    description: str = ""
+
+
+class CommandPaletteScreen(ModalScreen[str | None]):
+    """Modal screen for selecting and dispatching commands."""
+
+    BINDINGS: ClassVar[list[Binding | tuple[str, str] | tuple[str, str, str]]] = [
+        Binding("escape", "cancel", "Cancel", show=False),
+        Binding("down", "cursor_down", show=False),
+        Binding("up", "cursor_up", show=False),
+    ]
+
+    CSS = """
+    CommandPaletteScreen {
+        align: center middle;
+        background: $background 65%;
+    }
+    #command-palette-dialog {
+        width: 72;
+        max-width: 90%;
+        height: 60%;
+        max-height: 25;
+        border: round $primary;
+        background: $surface;
+        padding: 1 2;
+    }
+    #command-palette-title {
+        height: auto;
+        text-style: bold;
+        margin-bottom: 1;
+    }
+    #command-input {
+        margin-bottom: 1;
+    }
+    #command-options {
+        height: 1fr;
+        border: solid $panel;
+    }
+    """
+
+    def __init__(self, commands: list[CommandInfo]) -> None:
+        super().__init__()
+        self.commands = commands
+
+    def compose(self) -> ComposeResult:
+        with Vertical(id="command-palette-dialog"):
+            yield Label("Command Palette", id="command-palette-title")
+            yield Input(placeholder="Type a command...", id="command-input")
+            yield OptionList(id="command-options")
+
+    def on_mount(self) -> None:
+        self.query_one("#command-input", Input).focus()
+        self._populate_options(self.commands)
+
+    def _populate_options(self, cmds: list[CommandInfo]) -> None:
+        option_list = self.query_one("#command-options", OptionList)
+        option_list.clear_options()
+        options = []
+        for cmd in cmds:
+            prompt = f"{cmd.name:<24}  {cmd.description}" if cmd.description else cmd.name
+            options.append(Option(prompt, id=cmd.name))
+        option_list.add_options(options)
+        if options:
+            option_list.highlighted = 0
+
+    @on(Input.Changed, "#command-input")
+    def _filter(self, event: Input.Changed) -> None:
+        query = event.value.strip().lower()
+        if not query:
+            filtered = self.commands
+        else:
+            filtered = [
+                c
+                for c in self.commands
+                if c.name.lower().startswith(query)
+                or (c.description and c.description.lower().startswith(query))
+            ]
+        self._populate_options(filtered)
+
+    @on(OptionList.OptionSelected, "#command-options")
+    def _selected(self, event: OptionList.OptionSelected) -> None:
+        if event.option_id:
+            self.dismiss(event.option_id)
+        elif event.option and event.option.id:
+            self.dismiss(event.option.id)
+
+    @on(Input.Submitted, "#command-input")
+    def on_input_submitted(self, event: Input.Submitted) -> None:
+        option_list = self.query_one("#command-options", OptionList)
+        if option_list.highlighted is not None and option_list.option_count > 0:
+            option = option_list.get_option_at_index(option_list.highlighted)
+            self.dismiss(option.id)
+        else:
+            self.dismiss(None)
+
+    def action_cancel(self) -> None:
+        self.dismiss(None)
+
+    def action_cursor_down(self) -> None:
+        option_list = self.query_one("#command-options", OptionList)
+        option_list.action_cursor_down()
+
+    def action_cursor_up(self) -> None:
+        option_list = self.query_one("#command-options", OptionList)
+        option_list.action_cursor_up()

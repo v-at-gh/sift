@@ -6,7 +6,7 @@ from typing import TYPE_CHECKING, Any
 
 from textual.widgets import DataTable, Input
 
-from .screens import SettingsModalScreen
+from .screens import CommandInfo, SettingsModalScreen
 from .widgets import (
     ActionsPane,
     ExtensionsPane,
@@ -39,6 +39,10 @@ class ActionsMixin:
         def push_screen(self, *args: Any, **kwargs: Any) -> Any: ...
 
         def exit(self, *args: Any, **kwargs: Any) -> Any: ...
+
+        def run_worker(self, *args: Any, **kwargs: Any) -> Any: ...
+
+        def run_action(self, *args: Any, **kwargs: Any) -> Any: ...
 
     def action_toggle_help(self) -> None:
         pass
@@ -195,6 +199,68 @@ class ActionsMixin:
         from .screens.dialogs import ConfigViewerModalScreen
 
         self.push_screen(ConfigViewerModalScreen())
+
+    def action_open_command_palette(self) -> None:
+        if isinstance(self.focused, Input):
+            return
+        from .screens import CommandPaletteScreen
+
+        commands = self._collect_commands()
+
+        def _on_result(name: str | None) -> None:
+            if name:
+                self.run_worker(self.run_action(name))
+
+        self.push_screen(CommandPaletteScreen(commands), _on_result)
+
+    def _collect_commands(self) -> list[CommandInfo]:
+        import inspect
+
+        from .bindings import build_bindings
+        from .screens import CommandInfo
+
+        binding_descriptions: dict[str, str] = {}
+        if hasattr(self, "_bindings") and hasattr(self._bindings, "key_to_bindings"):
+            for bindings_list in getattr(self, "_bindings").key_to_bindings.values():
+                for b in bindings_list:
+                    if b.action and b.description:
+                        binding_descriptions[b.action] = b.description
+
+        if hasattr(self, "config") and hasattr(getattr(self, "config"), "keys"):
+            for b in build_bindings(getattr(self, "config").keys):
+                if b.action and b.description and b.action not in binding_descriptions:
+                    binding_descriptions[b.action] = b.description
+
+        commands_map: dict[str, CommandInfo] = {}
+        for attr in dir(self):
+            if attr.startswith("action_"):
+                method = getattr(self, attr)
+                if callable(method):
+                    try:
+                        sig = inspect.signature(method)
+                        req_params = [
+                            p
+                            for p in sig.parameters.values()
+                            if p.default == inspect.Parameter.empty
+                            and p.kind
+                            in (
+                                inspect.Parameter.POSITIONAL_ONLY,
+                                inspect.Parameter.POSITIONAL_OR_KEYWORD,
+                            )
+                        ]
+                        if req_params:
+                            continue
+                    except Exception:  # noqa: BLE001, S110
+                        pass
+                    name = attr.removeprefix("action_")
+                    desc = binding_descriptions.get(name, "")
+                    if not desc:
+                        doc = (getattr(method, "__doc__", "") or "").strip()
+                        if doc:
+                            desc = doc.split("\n")[0].strip()
+                    commands_map[name] = CommandInfo(name=name, description=desc)
+
+        return sorted(commands_map.values(), key=lambda c: c.name)
 
     def action_toggle_preview_wrap(self) -> None:
         if isinstance(self.focused, Input):
