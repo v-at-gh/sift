@@ -33,6 +33,8 @@ class DumpOptions:
     compact_json_files: bool = False
     python_spaces_to_tabs: bool = False
     python_tabs_to_spaces: bool = False
+    yaml_to_compact_json: bool = False
+    json_to_yaml: bool = False
     strip_leading_whitespace: bool = False
 
 

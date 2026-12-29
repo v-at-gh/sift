@@ -62,6 +62,8 @@ class DumpMixin:
             compact_json_files=self._effective("#compact-json"),
             python_spaces_to_tabs=self._effective("#python-spaces-to-tabs"),
             python_tabs_to_spaces=self._effective("#python-tabs-to-spaces"),
+            yaml_to_compact_json=self._effective("#yaml-to-json"),
+            json_to_yaml=self._effective("#json-to-yaml"),
             strip_leading_whitespace=self._effective("#strip-whitespace"),
         )
 

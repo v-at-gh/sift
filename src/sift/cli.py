@@ -64,6 +64,8 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--compact-json", action="store_true")
     parser.add_argument("--python-spaces-to-tabs", action="store_true")
     parser.add_argument("--python-tabs-to-spaces", action="store_true")
+    parser.add_argument("--yaml-to-json", action="store_true")
+    parser.add_argument("--json-to-yaml", action="store_true")
     parser.add_argument("--strip-leading-whitespace", action="store_true")
     parser.add_argument(
         "--restore",
@@ -186,6 +188,8 @@ def _apply_cli_overrides(config: SiftConfig, args: argparse.Namespace) -> None:
     config.dump.compact_json |= args.compact_json
     config.dump.python_spaces_to_tabs |= args.python_spaces_to_tabs
     config.dump.python_tabs_to_spaces |= args.python_tabs_to_spaces
+    config.dump.yaml_to_compact_json |= args.yaml_to_json
+    config.dump.json_to_yaml |= args.json_to_yaml
     config.dump.strip_leading_whitespace |= args.strip_leading_whitespace
 
 
@@ -237,6 +241,8 @@ def _dump_options_from(dump) -> DumpOptions:
         compact_json_files=dump.compact_json,
         python_spaces_to_tabs=dump.python_spaces_to_tabs,
         python_tabs_to_spaces=dump.python_tabs_to_spaces,
+        yaml_to_compact_json=dump.yaml_to_compact_json,
+        json_to_yaml=dump.json_to_yaml,
         strip_leading_whitespace=dump.strip_leading_whitespace,
     )
 

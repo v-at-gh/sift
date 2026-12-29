@@ -129,3 +129,18 @@ def test_cli_python_indentation_flags(tmp_path: Path, isolated_home: Path) -> No
     assert rc == 0
     text = out.read_text(encoding="utf-8")
     assert "\tx = 1" in text
+
+
+def test_cli_yaml_json_flags(tmp_path: Path, isolated_home: Path) -> None:
+    root = tmp_path / "src"
+    root.mkdir()
+    (root / "config.yaml").write_text("name: sift\n", encoding="utf-8")
+    (root / "data.json").write_text('{"key": "value"}\n', encoding="utf-8")
+
+    out = tmp_path / "out.txt"
+    rc = cli.main([str(root), "-o", str(out), "--yaml-to-json", "--json-to-yaml"])
+    assert rc == 0
+    text = out.read_text(encoding="utf-8")
+    assert '{"name":"sift"}' in text
+    assert "key: value" in text
+

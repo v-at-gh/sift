@@ -75,6 +75,8 @@ class ActionsPane(Vertical):
         yield Checkbox("json", id="compact-json")
         yield Checkbox("Spaces→Tabs", id="python-spaces-to-tabs")
         yield Checkbox("Tabs→Spaces", id="python-tabs-to-spaces")
+        yield Checkbox("YAML→JSON", id="yaml-to-json")
+        yield Checkbox("JSON→YAML", id="json-to-yaml")
         yield Checkbox("whitespace", id="strip-whitespace")
         yield Button("DUMP", id="dump-btn")
 
@@ -110,6 +112,8 @@ class ActionsPane(Vertical):
             "compact_json": ("#compact-json", "JSON"),
             "python_spaces_to_tabs": ("#python-spaces-to-tabs", "Sp→Tab"),
             "python_tabs_to_spaces": ("#python-tabs-to-spaces", "Tab→Sp"),
+            "yaml_to_compact_json": ("#yaml-to-json", "YAML→JSON"),
+            "json_to_yaml": ("#json-to-yaml", "JSON→YAML"),
             "strip_leading_whitespace": ("#strip-whitespace", "WS"),
         }
 

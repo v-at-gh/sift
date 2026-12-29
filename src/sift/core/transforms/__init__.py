@@ -15,6 +15,7 @@ from .dispatch import (
     validate_doc_support,
 )
 from .json_transform import compact_json
+from .yaml_transform import json_to_yaml, yaml_to_compact_json
 from .kotlin import (
     KOTLIN_EXTENSIONS,
     get_kotlin_parser,
@@ -49,6 +50,7 @@ __all__ = [
     "blank_comment_spans",
     "compact_json",
     "get_kotlin_parser",
+    "json_to_yaml",
     "operation_support_reason",
     "prepare_content",
     "python_spaces_to_tabs",
@@ -65,4 +67,5 @@ __all__ = [
     "supported_transform_operations",
     "validate_comment_support",
     "validate_doc_support",
+    "yaml_to_compact_json",
 ]

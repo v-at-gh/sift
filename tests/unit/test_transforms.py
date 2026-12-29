@@ -141,9 +141,9 @@ def test_operation_support_is_reported_per_format(tmp_path: Path) -> None:
         "python_spaces_to_tabs",
         "python_tabs_to_spaces",
     }
-    assert json_operations == {"compact_json", "strip_leading_whitespace"}
-    assert yaml_operations == set()
-    assert len(TRANSFORM_OPERATIONS) == 6
+    assert json_operations == {"compact_json", "json_to_yaml", "strip_leading_whitespace"}
+    assert yaml_operations == {"yaml_to_compact_json"}
+    assert len(TRANSFORM_OPERATIONS) == 8
     assert operation_support_reason(tmp_path / "sample.go", "remove_docs")
     assert operation_support_reason(tmp_path / "sample.py", "compact_json")
 

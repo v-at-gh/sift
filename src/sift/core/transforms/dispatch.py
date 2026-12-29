@@ -8,6 +8,7 @@ from pathlib import Path
 from ..files import SourceFile
 from .c_style import C_STYLE_COMMENT_OPTIONS, remove_c_style_comments
 from .json_transform import compact_json
+from .yaml_transform import json_to_yaml, yaml_to_compact_json
 from .kotlin import (
     KOTLIN_EXTENSIONS,
     _kotlin_available,
@@ -31,6 +32,8 @@ TRANSFORM_OPERATIONS = (
     "compact_json",
     "python_spaces_to_tabs",
     "python_tabs_to_spaces",
+    "yaml_to_compact_json",
+    "json_to_yaml",
     "strip_leading_whitespace",
 )
 
@@ -111,6 +114,14 @@ def operation_support_reason(path: Path, operation: str) -> str | None:
         if extension == ".json":
             return None
         return f"JSON compaction requires a .json file, not {extension or '<none>'}"
+    if operation == "yaml_to_compact_json":
+        if extension in (".yaml", ".yml"):
+            return None
+        return f"YAML-to-JSON conversion requires a .yaml/.yml file, not {extension or '<none>'}"
+    if operation == "json_to_yaml":
+        if extension == ".json":
+            return None
+        return f"JSON-to-YAML conversion requires a .json file, not {extension or '<none>'}"
     if operation in ("python_spaces_to_tabs", "python_tabs_to_spaces"):
         if extension in PYTHON_EXTENSIONS:
             return None
@@ -138,6 +149,10 @@ def apply_supported_operation(source: str, path: Path, operation: str) -> str:
         return remove_comments_for_file(source, path)
     if operation == "compact_json":
         return compact_json(source, path)
+    if operation == "yaml_to_compact_json":
+        return yaml_to_compact_json(source, path)
+    if operation == "json_to_yaml":
+        return json_to_yaml(source, path)
     if operation == "python_spaces_to_tabs":
         return python_spaces_to_tabs(source, path)
     if operation == "python_tabs_to_spaces":

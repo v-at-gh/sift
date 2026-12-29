@@ -29,6 +29,8 @@ class _DumpWriteOptions(TypedDict):
     compact_json_files: bool
     python_spaces_to_tabs: bool
     python_tabs_to_spaces: bool
+    yaml_to_compact_json: bool
+    json_to_yaml: bool
     strip_leading_whitespace: bool
     on_error: Callable[[DumpError], None] | None
     root_prefixes: dict[Path, str]
@@ -60,6 +62,8 @@ class OutputMixin:
             "compact_json_files": options.compact_json_files,
             "python_spaces_to_tabs": options.python_spaces_to_tabs,
             "python_tabs_to_spaces": options.python_tabs_to_spaces,
+            "yaml_to_compact_json": options.yaml_to_compact_json,
+            "json_to_yaml": options.json_to_yaml,
             "strip_leading_whitespace": options.strip_leading_whitespace,
             "on_error": on_error,
             "root_prefixes": self.root_prefixes,
