@@ -81,3 +81,21 @@ async def test_set_support_preserves_value_when_disabling() -> None:
         await pilot.pause()
         assert cb.value is True  # still
         assert cb.disabled is False
+
+
+async def test_actions_pane_mutual_exclusivity() -> None:
+    app = _Host()
+    async with app.run_test() as pilot:
+        pane = app.query_one(ActionsPane)
+        cb1 = pane.query_one("#python-spaces-to-tabs", Checkbox)
+        cb2 = pane.query_one("#python-tabs-to-spaces", Checkbox)
+
+        cb1.value = True
+        await pilot.pause()
+        assert cb1.value is True
+        assert cb2.value is False
+
+        cb2.value = True
+        await pilot.pause()
+        assert cb1.value is False
+        assert cb2.value is True

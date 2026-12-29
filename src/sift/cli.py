@@ -62,6 +62,8 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--remove-comments", action="store_true")
     parser.add_argument("--remove-docs", action="store_true")
     parser.add_argument("--compact-json", action="store_true")
+    parser.add_argument("--python-spaces-to-tabs", action="store_true")
+    parser.add_argument("--python-tabs-to-spaces", action="store_true")
     parser.add_argument("--strip-leading-whitespace", action="store_true")
     parser.add_argument(
         "--restore",
@@ -182,6 +184,8 @@ def _apply_cli_overrides(config: SiftConfig, args: argparse.Namespace) -> None:
     config.dump.remove_comments |= args.remove_comments
     config.dump.remove_docs |= args.remove_docs
     config.dump.compact_json |= args.compact_json
+    config.dump.python_spaces_to_tabs |= args.python_spaces_to_tabs
+    config.dump.python_tabs_to_spaces |= args.python_tabs_to_spaces
     config.dump.strip_leading_whitespace |= args.strip_leading_whitespace
 
 
@@ -231,6 +235,8 @@ def _dump_options_from(dump) -> DumpOptions:
         remove_comments=dump.remove_comments,
         remove_docs=dump.remove_docs,
         compact_json_files=dump.compact_json,
+        python_spaces_to_tabs=dump.python_spaces_to_tabs,
+        python_tabs_to_spaces=dump.python_tabs_to_spaces,
         strip_leading_whitespace=dump.strip_leading_whitespace,
     )
 

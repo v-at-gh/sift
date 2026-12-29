@@ -73,6 +73,8 @@ class ActionsPane(Vertical):
         yield Checkbox("comments", id="remove-comments")
         yield Checkbox("docs", id="remove-docs")
         yield Checkbox("json", id="compact-json")
+        yield Checkbox("Spaces→Tabs", id="python-spaces-to-tabs")
+        yield Checkbox("Tabs→Spaces", id="python-tabs-to-spaces")
         yield Checkbox("whitespace", id="strip-whitespace")
         yield Button("DUMP", id="dump-btn")
 
@@ -81,6 +83,18 @@ class ActionsPane(Vertical):
 
     def is_hidden(self) -> bool:
         return self.has_class("-hidden")
+
+    def on_checkbox_changed(self, event: Checkbox.Changed) -> None:
+        if not event.value:
+            return
+        if event.checkbox.id == "python-spaces-to-tabs":
+            other = self.query_one("#python-tabs-to-spaces", Checkbox)
+            if other.value:
+                other.value = False
+        elif event.checkbox.id == "python-tabs-to-spaces":
+            other = self.query_one("#python-spaces-to-tabs", Checkbox)
+            if other.value:
+                other.value = False
 
     def set_support(self, support: dict[str, TransformSupport]) -> None:
         """Enable/disable transform checkboxes from engine state.
@@ -94,6 +108,8 @@ class ActionsPane(Vertical):
             "remove_comments": ("#remove-comments", "Comments"),
             "remove_docs": ("#remove-docs", "Docs"),
             "compact_json": ("#compact-json", "JSON"),
+            "python_spaces_to_tabs": ("#python-spaces-to-tabs", "Sp→Tab"),
+            "python_tabs_to_spaces": ("#python-tabs-to-spaces", "Tab→Sp"),
             "strip_leading_whitespace": ("#strip-whitespace", "WS"),
         }
 

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import ast
 import io
+import re
 import tokenize
 from pathlib import Path
 
@@ -79,3 +80,71 @@ def remove_python_docstrings(source: str, path: Path | None = None) -> str:
         end = line_starts[first.end_lineno - 1] + first.end_col_offset
         spans.append((start, end))
     return blank_comment_byte_spans(source, spans)
+
+
+def _get_protected_multiline_lines(source: str, path: Path | None) -> set[int]:
+    try:
+        tokens = list(tokenize.generate_tokens(io.StringIO(source).readline))
+    except (tokenize.TokenError, IndentationError, SyntaxError) as exc:
+        label = f" in {path}" if path is not None else ""
+        raise ValueError(f"cannot safely tokenize Python source{label}: {exc}") from exc
+
+    protected: list[int] = []
+    fstring_middle_type = getattr(tokenize, "FSTRING_MIDDLE", -999)
+    for token in tokens:
+        if token.type in (tokenize.STRING, fstring_middle_type) and token.start[0] < token.end[0]:
+            for line_no in range(token.start[0] + 1, token.end[0] + 1):
+                protected.append(line_no)
+    return set(protected)
+
+
+def python_spaces_to_tabs(source: str, path: Path | None = None) -> str:
+    """Convert groups of 4 leading spaces to tabs, preserving multiline string interiors."""
+    if not source:
+        return source
+    has_bom = source.startswith("\ufeff")
+    working = source[1:] if has_bom else source
+
+    protected_lines = _get_protected_multiline_lines(working, path)
+    lines = working.splitlines(keepends=True)
+    out: list[str] = []
+    for idx, line in enumerate(lines, 1):
+        if idx in protected_lines:
+            out.append(line)
+        else:
+            m = re.match(r"^( +)", line)
+            if m:
+                spaces = m.group(1)
+                num_tabs = len(spaces) // 4
+                rem_spaces = len(spaces) % 4
+                new_prefix = "\t" * num_tabs + " " * rem_spaces
+                out.append(new_prefix + line[len(spaces) :])
+            else:
+                out.append(line)
+    result = "".join(out)
+    return "\ufeff" + result if has_bom else result
+
+
+def python_tabs_to_spaces(source: str, path: Path | None = None) -> str:
+    """Convert leading tabs to 4 spaces each, preserving multiline string interiors."""
+    if not source:
+        return source
+    has_bom = source.startswith("\ufeff")
+    working = source[1:] if has_bom else source
+
+    protected_lines = _get_protected_multiline_lines(working, path)
+    lines = working.splitlines(keepends=True)
+    out: list[str] = []
+    for idx, line in enumerate(lines, 1):
+        if idx in protected_lines:
+            out.append(line)
+        else:
+            m = re.match(r"^(\t+)", line)
+            if m:
+                tabs = m.group(1)
+                new_prefix = "    " * len(tabs)
+                out.append(new_prefix + line[len(tabs) :])
+            else:
+                out.append(line)
+    result = "".join(out)
+    return "\ufeff" + result if has_bom else result

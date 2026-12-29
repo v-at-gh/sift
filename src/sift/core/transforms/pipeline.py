@@ -15,6 +15,8 @@ def prepare_content(
     remove_comments: bool = False,
     remove_docs: bool = False,
     compact_json_files: bool = False,
+    python_spaces_to_tabs: bool = False,
+    python_tabs_to_spaces: bool = False,
     strip_leading_whitespace: bool = False,
     on_unsupported: Callable[[str, str], None] | None = None,
 ) -> str:
@@ -22,6 +24,8 @@ def prepare_content(
     requested = (
         ("remove_docs", remove_docs),
         ("remove_comments", remove_comments),
+        ("python_spaces_to_tabs", python_spaces_to_tabs),
+        ("python_tabs_to_spaces", python_tabs_to_spaces),
         ("compact_json", compact_json_files),
         ("strip_leading_whitespace", strip_leading_whitespace),
     )

@@ -60,6 +60,8 @@ class DumpMixin:
             remove_comments=self._effective("#remove-comments"),
             remove_docs=self._effective("#remove-docs"),
             compact_json_files=self._effective("#compact-json"),
+            python_spaces_to_tabs=self._effective("#python-spaces-to-tabs"),
+            python_tabs_to_spaces=self._effective("#python-tabs-to-spaces"),
             strip_leading_whitespace=self._effective("#strip-whitespace"),
         )
 

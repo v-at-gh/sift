@@ -32,6 +32,8 @@ class DumpConfig:
     remove_comments: bool = False
     remove_docs: bool = False
     compact_json: bool = False
+    python_spaces_to_tabs: bool = False
+    python_tabs_to_spaces: bool = False
     strip_leading_whitespace: bool = False
 
 

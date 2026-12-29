@@ -24,6 +24,8 @@ from .kotlin import (
 from .pipeline import prepare_content
 from .python import (
     PYTHON_EXTENSIONS,
+    python_spaces_to_tabs,
+    python_tabs_to_spaces,
     remove_python_comments,
     remove_python_docstrings,
 )
@@ -49,6 +51,8 @@ __all__ = [
     "get_kotlin_parser",
     "operation_support_reason",
     "prepare_content",
+    "python_spaces_to_tabs",
+    "python_tabs_to_spaces",
     "remove_c_style_comments",
     "remove_comments_for_file",
     "remove_docs_for_file",

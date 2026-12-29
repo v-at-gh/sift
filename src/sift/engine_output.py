@@ -27,6 +27,8 @@ class _DumpWriteOptions(TypedDict):
     remove_comments: bool
     remove_docs: bool
     compact_json_files: bool
+    python_spaces_to_tabs: bool
+    python_tabs_to_spaces: bool
     strip_leading_whitespace: bool
     on_error: Callable[[DumpError], None] | None
     root_prefixes: dict[Path, str]
@@ -56,6 +58,8 @@ class OutputMixin:
             "remove_comments": options.remove_comments,
             "remove_docs": options.remove_docs,
             "compact_json_files": options.compact_json_files,
+            "python_spaces_to_tabs": options.python_spaces_to_tabs,
+            "python_tabs_to_spaces": options.python_tabs_to_spaces,
             "strip_leading_whitespace": options.strip_leading_whitespace,
             "on_error": on_error,
             "root_prefixes": self.root_prefixes,

@@ -117,3 +117,15 @@ def test_cli_no_gitignore_flag(tmp_path: Path, isolated_home: Path) -> None:
     assert rc == 0
     text = out.read_text(encoding="utf-8")
     assert "b.pyc" in text
+
+
+def test_cli_python_indentation_flags(tmp_path: Path, isolated_home: Path) -> None:
+    root = tmp_path / "src"
+    root.mkdir()
+    (root / "a.py").write_text("def foo():\n    x = 1\n", encoding="utf-8")
+
+    out = tmp_path / "out.txt"
+    rc = cli.main([str(root), "-o", str(out), "--python-spaces-to-tabs"])
+    assert rc == 0
+    text = out.read_text(encoding="utf-8")
+    assert "\tx = 1" in text

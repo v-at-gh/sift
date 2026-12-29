@@ -15,7 +15,13 @@ from .kotlin import (
     remove_kotlin_comments,
     remove_kotlin_doc_comments,
 )
-from .python import PYTHON_EXTENSIONS, remove_python_comments, remove_python_docstrings
+from .python import (
+    PYTHON_EXTENSIONS,
+    python_spaces_to_tabs,
+    python_tabs_to_spaces,
+    remove_python_comments,
+    remove_python_docstrings,
+)
 from .rust import remove_rust_doc_comments
 from .whitespace import LEADING_WHITESPACE_RE, strip_is_unsafe
 
@@ -23,6 +29,8 @@ TRANSFORM_OPERATIONS = (
     "remove_comments",
     "remove_docs",
     "compact_json",
+    "python_spaces_to_tabs",
+    "python_tabs_to_spaces",
     "strip_leading_whitespace",
 )
 
@@ -103,6 +111,10 @@ def operation_support_reason(path: Path, operation: str) -> str | None:
         if extension == ".json":
             return None
         return f"JSON compaction requires a .json file, not {extension or '<none>'}"
+    if operation in ("python_spaces_to_tabs", "python_tabs_to_spaces"):
+        if extension in PYTHON_EXTENSIONS:
+            return None
+        return f"Python indentation conversion requires a Python file, not {extension or '<none>'}"
     if operation == "strip_leading_whitespace":
         if not strip_is_unsafe(path):
             return None
@@ -126,6 +138,10 @@ def apply_supported_operation(source: str, path: Path, operation: str) -> str:
         return remove_comments_for_file(source, path)
     if operation == "compact_json":
         return compact_json(source, path)
+    if operation == "python_spaces_to_tabs":
+        return python_spaces_to_tabs(source, path)
+    if operation == "python_tabs_to_spaces":
+        return python_tabs_to_spaces(source, path)
     if operation == "strip_leading_whitespace":
         return LEADING_WHITESPACE_RE.sub("", source)
     raise ValueError(f"unknown transform operation: {operation}")

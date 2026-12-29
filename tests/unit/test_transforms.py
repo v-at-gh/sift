@@ -135,10 +135,15 @@ def test_operation_support_is_reported_per_format(tmp_path: Path) -> None:
     json_operations = supported_transform_operations(tmp_path / "sample.json")
     yaml_operations = supported_transform_operations(tmp_path / "sample.yaml")
 
-    assert python_operations == {"remove_comments", "remove_docs"}
+    assert python_operations == {
+        "remove_comments",
+        "remove_docs",
+        "python_spaces_to_tabs",
+        "python_tabs_to_spaces",
+    }
     assert json_operations == {"compact_json", "strip_leading_whitespace"}
     assert yaml_operations == set()
-    assert len(TRANSFORM_OPERATIONS) == 4
+    assert len(TRANSFORM_OPERATIONS) == 6
     assert operation_support_reason(tmp_path / "sample.go", "remove_docs")
     assert operation_support_reason(tmp_path / "sample.py", "compact_json")
 
