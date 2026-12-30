@@ -217,3 +217,22 @@ def test_theme_invalid_falls_back(tmp_path: Path) -> None:
     target.write_text('[ui]\ntheme = "doesnt-exist"\n', encoding="utf-8")
     cfg = load_config(cwd=tmp_path)
     assert cfg.ui.theme == "textual-dark"
+
+
+def test_layout_mode_parsing_panes(tmp_path: Path) -> None:
+    target = tmp_path / ".sift.toml"
+    target.write_text('[layout]\nmode = "panes"\n', encoding="utf-8")
+    cfg = load_config(cwd=tmp_path)
+    assert cfg.layout.mode == "panes"
+
+
+def test_layout_mode_default_tabs(tmp_path: Path) -> None:
+    cfg = load_config(cwd=tmp_path)
+    assert cfg.layout.mode == "tabs"
+
+
+def test_layout_mode_invalid_falls_back(tmp_path: Path) -> None:
+    target = tmp_path / ".sift.toml"
+    target.write_text('[layout]\nmode = "weird"\n', encoding="utf-8")
+    cfg = load_config(cwd=tmp_path)
+    assert cfg.layout.mode == "tabs"

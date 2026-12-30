@@ -65,6 +65,17 @@ Screen {
 	height: 1fr;
 }
 
+PanesViewHost {
+	layout: horizontal;
+	width: 1fr;
+	height: 1fr;
+}
+
+PanesViewHost > * {
+	width: 1fr;
+	height: 1fr;
+}
+
 #file-tree,
 #file-table {
 	height: 1fr;

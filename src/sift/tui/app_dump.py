@@ -2,10 +2,12 @@
 
 from __future__ import annotations
 
+from contextlib import suppress
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from textual import work
+from textual.css.query import NoMatches
 from textual.widgets import Checkbox
 
 from ..core import SourceFile
@@ -102,11 +104,13 @@ class DumpMixin:
         else:
             self.notify("Cancelled.", timeout=3)
 
+    def _log_message(self, message: str, level: str = "info") -> None:
+        with suppress(NoMatches):
+            self.query_one(LogPane).log_message(message, level=level)
+
     def _write_dump(self, selected, output, opts) -> None:
         self.notify(f"Writing {len(selected)} file(s)…", timeout=2)
-        self.query_one(LogPane).log_message(
-            f"dump requested: {len(selected)} file(s) → {output}", level="info"
-        )
+        self._log_message(f"dump requested: {len(selected)} file(s) → {output}", level="info")
         self._write_dump_worker(selected, output, opts)
 
     @work(thread=True, exclusive=True, name="write-dump")
@@ -121,7 +125,7 @@ class DumpMixin:
         self.call_from_thread(self._on_dump_complete, result, output)
 
     def _on_dump_error(self, message: str) -> None:
-        self.query_one(LogPane).log_message(f"dump failed: {message}", level="error")
+        self._log_message(f"dump failed: {message}", level="error")
         self.notify(message, title="Could not create dump", severity="error", timeout=10)
 
     def _on_dump_complete(self, result, output: Path) -> None:
@@ -129,7 +133,7 @@ class DumpMixin:
         issues = len(result.errors)
         for err in result.errors:
             level = "error" if err.kind == "read" else "warn"
-            self.query_one(LogPane).log_message(f"{err.path}: {err.message}", level=level)
+            self._log_message(f"{err.path}: {err.message}", level=level)
         if issues:
             self.notify(
                 f"Wrote {n} file(s); {issues} issue(s) — see Log tab",
@@ -138,4 +142,4 @@ class DumpMixin:
             )
         else:
             self.notify(f"Wrote {n} file(s) to {output}", title="Dump complete", timeout=8)
-        self.query_one(LogPane).log_message(f"dump written: {n} file(s) → {output}", level="info")
+        self._log_message(f"dump written: {n} file(s) → {output}", level="info")

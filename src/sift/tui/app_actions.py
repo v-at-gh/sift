@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any
 
+from textual.css.query import NoMatches
 from textual.widgets import DataTable, Input
 
 from .screens import CommandInfo, SettingsModalScreen
@@ -12,6 +13,7 @@ from .widgets import (
     ExtensionsPane,
     FileTableView,
     FileTreeView,
+    PanesViewHost,
     PreviewPane,
     ViewHost,
 )
@@ -102,11 +104,28 @@ class ActionsMixin:
         self.theme = "textual-dark"
         self.notify("Theme: textual-dark", timeout=2)
 
+    def _show_view_by_id(self, widget_id: str) -> None:
+        try:
+            widget = self.query_one(widget_id)
+        except NoMatches:
+            return
+        self.query_one(ViewHost).set_active_view(widget)
+
     def action_next_view(self) -> None:
         if isinstance(self.focused, Input):
             return
         view_host = self.query_one(ViewHost)
         active = view_host.current_active_view()
+        if isinstance(view_host, PanesViewHost):
+            visible = list(view_host.iter_visible_views())
+            if active in visible:
+                idx = visible.index(active)
+                next_idx = (idx + 1) % len(visible)
+            else:
+                next_idx = 0
+            if visible:
+                view_host.set_active_view(visible[next_idx])
+            return
         tree = self.query_one("#file-tree", FileTreeView)
         table = self.query_one("#file-table", FileTableView)
         target = table if active == tree else tree
@@ -115,27 +134,27 @@ class ActionsMixin:
     def action_show_tree(self) -> None:
         if isinstance(self.focused, Input):
             return
-        self.query_one(ViewHost).set_active_view(self.query_one("#file-tree"))
+        self._show_view_by_id("#file-tree")
 
     def action_show_table(self) -> None:
         if isinstance(self.focused, Input):
             return
-        self.query_one(ViewHost).set_active_view(self.query_one("#file-table"))
+        self._show_view_by_id("#file-table")
 
     def action_show_selected(self) -> None:
         if isinstance(self.focused, Input):
             return
-        self.query_one(ViewHost).set_active_view(self.query_one("#file-selected"))
+        self._show_view_by_id("#file-selected")
 
     def action_show_preview(self) -> None:
         if isinstance(self.focused, Input):
             return
-        self.query_one(ViewHost).set_active_view(self.query_one("#preview-view"))
+        self._show_view_by_id("#preview-view")
 
     def action_show_log(self) -> None:
         if isinstance(self.focused, Input):
             return
-        self.query_one(ViewHost).set_active_view(self.query_one("#log-view"))
+        self._show_view_by_id("#log-view")
 
     def action_cursor_down(self) -> None:
         self._move_cursor(down=True)

@@ -89,6 +89,11 @@ class UiConfig:
 
 
 @dataclass
+class LayoutConfig:
+    mode: str = "tabs"
+
+
+@dataclass
 class SiftConfig:
     scan: ScanConfig = field(default_factory=ScanConfig)
     dump: DumpConfig = field(default_factory=DumpConfig)
@@ -97,6 +102,7 @@ class SiftConfig:
     keys: KeysConfig = field(default_factory=KeysConfig)
     views: dict[str, ViewConfig] = field(default_factory=dict)
     ui: UiConfig = field(default_factory=UiConfig)
+    layout: LayoutConfig = field(default_factory=LayoutConfig)
 
 
 # --- preset resolution ---
@@ -202,6 +208,20 @@ def _merge(into: SiftConfig, data: dict[str, Any]) -> None:
                     "Unknown theme %r in config, falling back to 'textual-dark'", t
                 )
                 into.ui.theme = "textual-dark"
+    if "layout" in data:
+        layout_data = data["layout"]
+        if isinstance(layout_data, dict):
+            mode = layout_data.get("mode")
+            if isinstance(mode, str):
+                if mode in ("tabs", "panes"):
+                    into.layout.mode = mode
+                else:
+                    import logging
+
+                    logging.getLogger("sift").warning(
+                        "Unknown layout mode %r in config, falling back to 'tabs'", mode
+                    )
+                    into.layout.mode = "tabs"
 
 
 def load_config(*, cwd: Path | None = None) -> SiftConfig:

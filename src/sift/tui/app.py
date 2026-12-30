@@ -48,6 +48,7 @@ from .widgets import (
     FileView,
     LogErrorCountChanged,
     LogPane,
+    PanesViewHost,
     PreviewPane,
     SelectedFilesView,
     TabbedViewHost,
@@ -129,6 +130,11 @@ class SiftApp(ScanMixin, ActionsMixin, EventLogicMixin, DumpMixin, App[None]):
             yield Button("↻", id="apply-replace", compact=True)
             yield Button("−", id="apply-remove", compact=True)  # noqa: RUF001 -- deliberate minus glyph for the remove action
 
+        mode = self._config.layout.mode
+        if mode not in ("tabs", "panes"):
+            logger.warning("Unknown layout mode %r in config, falling back to 'tabs'", mode)
+            mode = "tabs"
+
         with Horizontal(id="main-area"):
             yield ExtensionsPane(id="extensions-pane")
             tree = FileTreeView(id="file-tree")
@@ -139,17 +145,26 @@ class SiftApp(ScanMixin, ActionsMixin, EventLogicMixin, DumpMixin, App[None]):
             self.file_views.append(tree)
             self.file_views.append(table)
             self.file_views.append(selected)
-            yield TabbedViewHost(
-                initial="tree-tab",
-                view_specs=[
-                    ("tree-tab", "Tree", tree),
-                    ("table-tab", "Table", table),
-                    ("selected-tab", "Selected", selected),
-                    ("preview-tab", "Preview", preview),
-                    ("log-tab", "Log", log),
-                ],
-                id="views",
-            )
+            if mode == "panes":
+                yield PanesViewHost(
+                    view_specs=[
+                        ("tree-tab", "Tree", tree),
+                        ("preview-tab", "Preview", preview),
+                    ],
+                    id="views",
+                )
+            else:
+                yield TabbedViewHost(
+                    initial="tree-tab",
+                    view_specs=[
+                        ("tree-tab", "Tree", tree),
+                        ("table-tab", "Table", table),
+                        ("selected-tab", "Selected", selected),
+                        ("preview-tab", "Preview", preview),
+                        ("log-tab", "Log", log),
+                    ],
+                    id="views",
+                )
             yield ActionsPane(id="actions-pane")
 
         yield Static("", id="status")
@@ -174,7 +189,8 @@ class SiftApp(ScanMixin, ActionsMixin, EventLogicMixin, DumpMixin, App[None]):
             self.query_one("#extensions-pane").add_class("-hidden")
         if self.size.width < 100:
             self.query_one(ActionsPane).set_hidden(True)
-        self.query_one(LogPane).log_message("session started", level="info")
+        with suppress(NoMatches):
+            self.query_one(LogPane).log_message("session started", level="info")
 
     # --- tab / input events ---
 
