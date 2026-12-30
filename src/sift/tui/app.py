@@ -87,6 +87,10 @@ class SiftApp(ScanMixin, ActionsMixin, EventLogicMixin, DumpMixin, App[None]):
         self._human_sizes = False
         self._dirty_views: set[str] = set()
 
+        theme = self._config.ui.theme
+        if theme in self.available_themes:
+            self.theme = theme
+
         # preview state
         self._view_filter_pending: str | None = None
         self._view_filter_timer = None

@@ -84,6 +84,11 @@ class ViewConfig:
 
 
 @dataclass
+class UiConfig:
+    theme: str = "textual-dark"
+
+
+@dataclass
 class SiftConfig:
     scan: ScanConfig = field(default_factory=ScanConfig)
     dump: DumpConfig = field(default_factory=DumpConfig)
@@ -91,6 +96,7 @@ class SiftConfig:
     restore: RestoreConfig = field(default_factory=RestoreConfig)
     keys: KeysConfig = field(default_factory=KeysConfig)
     views: dict[str, ViewConfig] = field(default_factory=dict)
+    ui: UiConfig = field(default_factory=UiConfig)
 
 
 # --- preset resolution ---
@@ -181,6 +187,21 @@ def _merge(into: SiftConfig, data: dict[str, Any]) -> None:
                 cols = view_data["columns"]
                 if isinstance(cols, list):
                     into.views[view_key] = ViewConfig(columns=[str(c) for c in cols])
+    if "ui" in data:
+        u = data["ui"]
+        if "theme" in u:
+            from textual.theme import BUILTIN_THEMES
+
+            t = u["theme"]
+            if t in BUILTIN_THEMES:
+                into.ui.theme = t
+            else:
+                import logging
+
+                logging.getLogger("sift").warning(
+                    "Unknown theme %r in config, falling back to 'textual-dark'", t
+                )
+                into.ui.theme = "textual-dark"
 
 
 def load_config(*, cwd: Path | None = None) -> SiftConfig:

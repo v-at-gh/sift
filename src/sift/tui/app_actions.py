@@ -44,6 +44,10 @@ class ActionsMixin:
 
         def run_action(self, *args: Any, **kwargs: Any) -> Any: ...
 
+        def notify(self, *args: Any, **kwargs: Any) -> Any: ...
+
+        theme: str
+
     def action_toggle_help(self) -> None:
         pass
 
@@ -89,6 +93,14 @@ class ActionsMixin:
         self._human_sizes = not self._human_sizes
         for view in getattr(self, "file_views", []):
             view.set_human_sizes(self._human_sizes)
+
+    def action_theme_light(self) -> None:
+        self.theme = "textual-light"
+        self.notify("Theme: textual-light", timeout=2)
+
+    def action_theme_dark(self) -> None:
+        self.theme = "textual-dark"
+        self.notify("Theme: textual-dark", timeout=2)
 
     def action_next_view(self) -> None:
         if isinstance(self.focused, Input):

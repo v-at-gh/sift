@@ -203,3 +203,17 @@ def test_scan_config_respect_gitignore_toml_parsing(tmp_path: Path) -> None:
 def test_scan_config_respect_gitignore_default(tmp_path: Path) -> None:
     cfg_default = load_config(cwd=tmp_path)
     assert cfg_default.scan.respect_gitignore is True
+
+
+def test_theme_config_parsing(tmp_path: Path) -> None:
+    target = tmp_path / ".sift.toml"
+    target.write_text('[ui]\ntheme = "textual-light"\n', encoding="utf-8")
+    cfg = load_config(cwd=tmp_path)
+    assert cfg.ui.theme == "textual-light"
+
+
+def test_theme_invalid_falls_back(tmp_path: Path) -> None:
+    target = tmp_path / ".sift.toml"
+    target.write_text('[ui]\ntheme = "doesnt-exist"\n', encoding="utf-8")
+    cfg = load_config(cwd=tmp_path)
+    assert cfg.ui.theme == "textual-dark"
