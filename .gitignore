@@ -229,7 +229,7 @@ __marimo__/
 .sift.toml.bak
 
 # AI/Human rendez vous point
-.agents.d/
+agents.dir/
 
 # Editors / OS
 .DS_Store
