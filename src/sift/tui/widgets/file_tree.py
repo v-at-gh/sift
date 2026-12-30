@@ -103,30 +103,30 @@ class FileTreeView(SiftDataTableView):
         # (key, Text label, prefix, size, mtime_ns, (kind, item))
         rows: list[tuple[str, Text, str, int, int, tuple[str, Path | SourceFile]]] = []
 
-        def emit(prefix: str, d: Path, branch: str) -> None:
+        def emit(full_prefix: str, d: Path) -> None:
             key = f"dir:{d}"
             total, selected = engine.dir_counts(d)
             size = engine.dir_size(d)
             mtime = engine.dir_mtime(d)
             style = selection_style(selected, total)
             text = Text()
-            text.append(f"{prefix}{branch}", style="dim")
+            text.append(full_prefix, style="dim")
             text.append(selection_marker(selected, total), style=style)
             text.append(f" {d.name or str(d)}/", style=style)
-            rows.append((key, text, prefix + branch, size, mtime, ("dir", d)))
+            rows.append((key, text, full_prefix, size, mtime, ("dir", d)))
 
-        def emit_file(prefix: str, f: SourceFile) -> None:
+        def emit_file(full_prefix: str, f: SourceFile) -> None:
             key = f"file:{f.identity}"
             selection = engine.selection
             selected = selection.is_selected(f) if selection is not None else False
             style = "bold" if selected else "dim"
             text = Text()
-            text.append(prefix, style="dim")
+            text.append(full_prefix, style="dim")
             text.append(file_marker(selected), style=style)
             text.append(f" {f.path.name}", style=style)
-            rows.append((key, text, prefix, f.size, f.mtime_ns, ("file", f)))
+            rows.append((key, text, full_prefix, f.size, f.mtime_ns, ("file", f)))
 
-        def walk(directory: Path, prefix: str) -> None:
+        def walk(directory: Path, ancestors: list[bool]) -> None:
             subdirs, files = engine.children_of(directory)
             entries = [("dir", x) for x in subdirs] + [("file", x) for x in files]
             entries.sort(
@@ -135,18 +135,20 @@ class FileTreeView(SiftDataTableView):
             )
             for i, (kind, item) in enumerate(entries):
                 is_last = i == len(entries) - 1
-                branch = "└── " if is_last else "├── "
+                ancestor_prefix = "".join(" " if last else "│" for last in ancestors)
+                branch = "└" if is_last else "├"
+                full_prefix = ancestor_prefix + branch
                 if isinstance(item, Path):
-                    emit(prefix, item, branch)
+                    emit(full_prefix, item)
                     if item in self._expanded:
-                        walk(item, prefix + ("    " if is_last else "│   "))
+                        walk(item, [*ancestors, is_last])
                 else:
-                    emit_file(prefix + branch, item)
+                    emit_file(full_prefix, item)
 
         for root in engine.roots:
-            emit("", root, "")
+            emit("", root)
             if root in self._expanded:
-                walk(root, "")
+                walk(root, ancestors=[])
 
         self._row_keys.clear()
         self._row_prefixes.clear()

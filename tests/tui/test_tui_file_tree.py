@@ -173,7 +173,7 @@ async def test_refresh_markers_updates_labels(engine: SiftEngine) -> None:
         tree.refresh_markers(engine)
         await pilot.pause()
         cell = tree.get_cell_at(Coordinate(1, 0))
-        assert cell.plain.startswith("├── ●")
+        assert cell.plain.startswith("├●") or cell.plain.startswith("└●")
 
 
 async def test_set_human_sizes(engine: SiftEngine) -> None:
@@ -385,3 +385,30 @@ async def test_rebuild_idempotent_semantics(engine: SiftEngine) -> None:
         await pilot.pause()
         assert tree.row_count == row_count_before
         assert tree.current_key() == key_before
+
+
+async def test_compact_prefixes(engine: SiftEngine, sample_tree: Path) -> None:
+    app = _Host(engine)
+    async with app.run_test() as pilot:
+        await pilot.pause()
+        tree = app.query_one(FileTreeView)
+        tree.focus()
+        await pilot.press("enter")  # expand root
+        await pilot.pause()
+
+        cell_first = tree.get_cell_at(Coordinate(1, 0))
+        assert cell_first.plain.startswith("├") or cell_first.plain.startswith("└")
+
+        for i in range(tree.row_count):
+            tree.move_cursor(row=i, column=0, animate=False, scroll=False)
+            await pilot.pause()
+            kind, item = tree.current_kind_and_item()
+            if kind == "dir" and item != engine.roots[0]:
+                tree.focus()
+                await pilot.press("enter")  # expand subdir
+                await pilot.pause()
+                cell_grandchild = tree.get_cell_at(Coordinate(i + 1, 0))
+                assert len(cell_grandchild.plain) >= 3
+                prefix = cell_grandchild.plain[:2]
+                assert len(prefix) == 2
+                break

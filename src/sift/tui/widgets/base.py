@@ -112,7 +112,7 @@ class SiftDataTableView(DataTable):
         self._update_name_width()
 
     def on_resize(self, event: Resize) -> None:
-        self._update_name_width()
+        self.call_after_refresh(self._update_name_width)
 
     def _update_name_width(self) -> None:
         if not self.columns:
@@ -121,7 +121,8 @@ class SiftDataTableView(DataTable):
             int(col.width or 0) for key, col in self.columns.items() if key.value != "name"
         )
         padding = len(self.columns) * 2
-        new_name_width = max(20, self.size.width - other_width - padding)
+        scrollbar_space = self.scrollbar_size_vertical if self.max_scroll_y > 0 else 0
+        new_name_width = max(20, self.size.width - other_width - padding - scrollbar_space)
         with suppress(KeyError, Exception):
             name_col = self.columns.get(ColumnKey("name"))
             if name_col is not None:
