@@ -80,9 +80,9 @@ class ExtensionsPane(Vertical):
             max_name = max((len(ext or "(none)") for ext in all_exts), default=0)
             max_count = 0
             for ext in all_exts:
-                total, selected = counts.get(ext, (0, 0))
+                total, _ = counts.get(ext, (0, 0))
                 if total:
-                    max_count = max(max_count, len(f"({selected}/{total})"))
+                    max_count = max(max_count, len(f"({total}/{total})"))
 
             for i, ext in enumerate(all_exts):
                 enabled = view.is_extension_enabled(ext)

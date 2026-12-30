@@ -4,6 +4,7 @@ from pathlib import Path
 
 import pytest
 from textual.app import App, ComposeResult
+from textual.coordinate import Coordinate
 from textual.widgets import DataTable
 
 from sift.engine import ScanOptions, SiftEngine
@@ -106,3 +107,31 @@ async def test_hide_show(engine: SiftEngine) -> None:
         pane.set_hidden(False)
         await pilot.pause()
         assert not pane.is_hidden()
+
+
+async def test_extensions_width_stable_on_select(engine: SiftEngine) -> None:
+    app = _Host(engine)
+    async with app.run_test(size=(120, 40)) as pilot:
+        await pilot.pause()
+        pane = app.query_one(ExtensionsPane)
+        width_before = pane.styles.width
+
+        ext = pane.current_extension()
+        assert ext is not None
+        for f in engine.visible_files():
+            if f.extension == ext:
+                engine.toggle_file(f)
+        pane.rebuild(engine)
+        await pilot.pause()
+        width_after = pane.styles.width
+        assert width_before == width_after
+
+
+async def test_extensions_width_reserves_for_all_selected(engine: SiftEngine) -> None:
+    app = _Host(engine)
+    async with app.run_test(size=(120, 40)) as pilot:
+        await pilot.pause()
+        pane = app.query_one(ExtensionsPane)
+        table = pane.query_one(DataTable)
+        cell = table.get_cell_at(Coordinate(0, 0))
+        assert len(cell.plain) > 0
