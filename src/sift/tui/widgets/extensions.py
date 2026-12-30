@@ -76,7 +76,15 @@ class ExtensionsPane(Vertical):
             if view is None:
                 return
 
-            for i, ext in enumerate(view.all_extensions):
+            all_exts = list(view.all_extensions)
+            max_name = max((len(ext or "(none)") for ext in all_exts), default=0)
+            max_count = 0
+            for ext in all_exts:
+                total, selected = counts.get(ext, (0, 0))
+                if total:
+                    max_count = max(max_count, len(f"({selected}/{total})"))
+
+            for i, ext in enumerate(all_exts):
                 enabled = view.is_extension_enabled(ext)
                 total, selected = counts.get(ext, (0, 0))
                 row, width = styled_extension_row(
@@ -84,6 +92,8 @@ class ExtensionsPane(Vertical):
                     enabled=enabled,
                     total=total,
                     selected=selected,
+                    max_name=max_name,
+                    max_count=max_count,
                 )
                 widest = max(widest, width)
                 row_key = f"ext:{ext}"

@@ -57,6 +57,8 @@ def styled_extension_row(
     enabled: bool,
     total: int,
     selected: int,
+    max_name: int = 0,
+    max_count: int = 0,
 ) -> tuple[Text, int]:
     """Row for the extensions pane; returns (Text, plain_width).
 
@@ -65,14 +67,27 @@ def styled_extension_row(
     glyph family. When visible, circle reflects aggregate selection and
     the label shows the ``(selected/total)`` suffix.
     """
+    name_str = ext or "(none)"
+    name_padded = f"{name_str:<{max_name}}" if max_name else name_str
+
     if not enabled:
-        plain = f"{SELECTION_NONE} {ext or '(none)'}"
+        if max_count:
+            plain = f"{SELECTION_NONE} {name_padded}  {'':>{max_count}}"
+        else:
+            plain = f"{SELECTION_NONE} {name_padded}"
         return Text(plain, style="dim"), len(plain)
+
     circle = selection_marker(selected, total)
-    if total:
-        plain = f"{circle} {ext or '(none)'}  ({selected}/{total})"
+    count_str = f"({selected}/{total})" if total else ""
+
+    if max_count:
+        count_padded = f"{count_str:>{max_count}}"
+        plain = f"{circle} {name_padded}  {count_padded}"
+    elif count_str:
+        plain = f"{circle} {name_padded}  {count_str}"
     else:
-        plain = f"{circle} {ext or '(none)'}"
+        plain = f"{circle} {name_padded}"
+
     return Text(plain), len(plain)
 
 

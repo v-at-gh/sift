@@ -17,16 +17,20 @@ class ActionsPane(Vertical):
         width: 24; min-width: 20; height: 1fr;
         border: round $primary;
         padding: 0 1;
-        overflow-y: auto;
     }
     ActionsPane.-hidden { display: none; }
+
+    #operations-scroll {
+        height: 1fr;
+        overflow-y: auto;
+    }
 
     ActionsPane > Checkbox {
         height: 1;
         min-height: 1;
         border: none;
         padding: 0;
-        margin-bottom: 1;
+        margin-bottom: 0;
         background: transparent;
     }
 
@@ -54,8 +58,8 @@ class ActionsPane(Vertical):
     }
 
     ActionsPane > #dump-btn {
-        dock: bottom;
         height: 3;
+        margin-top: 1;
         margin-bottom: 1;
         border: none;
         background: $primary;
@@ -70,14 +74,15 @@ class ActionsPane(Vertical):
     def compose(self) -> ComposeResult:
         yield Label("Operations", id="operations-title")
         yield Label("eligible/selected", id="operations-help")
-        yield Checkbox("comments", id="remove-comments")
-        yield Checkbox("docs", id="remove-docs")
-        yield Checkbox("json", id="compact-json")
-        yield Checkbox("Spaces→Tabs", id="python-spaces-to-tabs")
-        yield Checkbox("Tabs→Spaces", id="python-tabs-to-spaces")
-        yield Checkbox("YAML→JSON", id="yaml-to-json")
-        yield Checkbox("JSON→YAML", id="json-to-yaml")
-        yield Checkbox("whitespace", id="strip-whitespace")
+        with Vertical(id="operations-scroll"):
+            yield Checkbox("comments", id="remove-comments")
+            yield Checkbox("docs", id="remove-docs")
+            yield Checkbox("json", id="compact-json")
+            yield Checkbox("Spaces→Tabs", id="python-spaces-to-tabs")
+            yield Checkbox("Tabs→Spaces", id="python-tabs-to-spaces")
+            yield Checkbox("YAML→JSON", id="yaml-to-json")
+            yield Checkbox("JSON→YAML", id="json-to-yaml")
+            yield Checkbox("whitespace", id="strip-whitespace")
         yield Button("DUMP", id="dump-btn")
 
     def set_hidden(self, hidden: bool) -> None:
