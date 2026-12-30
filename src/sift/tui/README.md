@@ -48,7 +48,7 @@ The dump button opens `DumpModalScreen` for an output path. If that path exists,
 - `current_file() -> SourceFile | None`: Returns the currently highlighted file, if any.
 - `current_kind_and_item() -> tuple[str | None, Path | SourceFile | None]`: Returns the item kind and object at cursor.
 
-Both `FileTreeView` and `FileTableView` inherit from `SiftDataTableView` (`src/sift/tui/widgets/base.py`), which centralizes shared DataTable initialization (`COLUMNS`), cursor tracking (`_current_key`), size reformatting, row highlight events, and header sort helpers.
+Both `FileTreeView`, `FileTableView`, and `SelectedFilesView` inherit from `SiftDataTableView` (`src/sift/tui/widgets/base.py`), which centralizes shared DataTable initialization (`COLUMNS`), cursor tracking (`_current_key`), size reformatting, Rich text right-alignment for numeric/date columns, responsive column width adaptation on resize (`_update_name_width`), row highlight events, and header sort helpers.
 
 ### Configurable View Columns & Settings Screen
 - **Config Schema**: Views can be configured in `.sift.toml` or `siftrc.toml` under `[views.<view_key>]` sections (e.g., `[views.table]` with `columns = ["name", "mtime", "length", "ctime"]`).

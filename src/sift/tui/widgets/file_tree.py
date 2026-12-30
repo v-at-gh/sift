@@ -164,8 +164,8 @@ class FileTreeView(SiftDataTableView):
             for key, label, prefix, size, mtime, kind_item in rows:
                 col_map = {
                     "name": label,
-                    "length": format_size(size, self._human_sizes),
-                    "mtime": format_datetime(mtime),
+                    "length": Text(format_size(size, self._human_sizes), justify="right"),
+                    "mtime": Text(format_datetime(mtime), justify="right"),
                 }
                 cells = [col_map[k] for _, k, _ in self._columns_spec if k in col_map]
                 self.add_row(*cells, key=key)

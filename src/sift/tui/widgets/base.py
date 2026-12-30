@@ -8,6 +8,8 @@ from contextlib import AbstractContextManager, nullcontext, suppress
 from pathlib import Path
 from typing import Any, ClassVar, Protocol, runtime_checkable
 
+from rich.text import Text
+from textual.events import Resize
 from textual.widgets import DataTable
 from textual.widgets.data_table import ColumnKey
 
@@ -95,12 +97,35 @@ class SiftDataTableView(DataTable):
         self.clear(columns=not self._columns_created)
         if not self._columns_created:
             for label, key, width in self._columns_spec:
-                w = width if key != "length" else length_width
+                w: int | None
+                if key == "length":
+                    w = length_width
+                elif key == "name" and width is None:
+                    w = 50
+                else:
+                    w = width
                 self.add_column(label, key=key, width=w)
             self._columns_created = True
         else:
             with suppress(KeyError):
                 self.columns[ColumnKey("length")].width = length_width
+        self._update_name_width()
+
+    def on_resize(self, event: Resize) -> None:
+        self._update_name_width()
+
+    def _update_name_width(self) -> None:
+        if not self.columns:
+            return
+        other_width = sum(
+            int(col.width or 0) for key, col in self.columns.items() if key.value != "name"
+        )
+        padding = len(self.columns) * 2
+        new_name_width = max(20, self.size.width - other_width - padding)
+        with suppress(KeyError, Exception):
+            name_col = self.columns.get(ColumnKey("name"))
+            if name_col is not None:
+                name_col.width = new_name_width
 
     def set_columns(self, spec: list[tuple[str, str, int | None]]) -> None:
         self._columns_spec = list(spec)
@@ -120,7 +145,7 @@ class SiftDataTableView(DataTable):
         with suppress(KeyError):
             self.columns[ColumnKey("length")].width = length_width
         for row_key, size in self._iter_length_cells():
-            self.update_cell(row_key, "length", format_size(size, human))
+            self.update_cell(row_key, "length", Text(format_size(size, human), justify="right"))
 
     def _current_key(self) -> str | None:
         if self.row_count == 0:

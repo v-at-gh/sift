@@ -48,7 +48,12 @@ class SelectedFilesView(SiftDataTableView):
         if not files:
             self._is_placeholder = True
             placeholder_text = Text("(no files selected)", style="dim italic")
-            self.add_row(placeholder_text, "", "", key="__placeholder__")
+            self.add_row(
+                placeholder_text,
+                Text("", justify="right"),
+                Text("", justify="right"),
+                key="__placeholder__",
+            )
             return
 
         self._is_placeholder = False
@@ -70,8 +75,8 @@ class SelectedFilesView(SiftDataTableView):
                 row_label = styled_selection_row(marker, disp_path, "bold")
                 col_map = {
                     "name": row_label,
-                    "length": format_size(f.size, self._human_sizes),
-                    "mtime": format_datetime(f.mtime_ns),
+                    "length": Text(format_size(f.size, self._human_sizes), justify="right"),
+                    "mtime": Text(format_datetime(f.mtime_ns), justify="right"),
                 }
                 cells = [col_map[k] for _, k, _ in self._columns_spec if k in col_map]
                 self.add_row(*cells, key=f.identity)

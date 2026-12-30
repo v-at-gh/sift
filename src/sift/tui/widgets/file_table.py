@@ -7,6 +7,7 @@ from collections.abc import Iterable
 from pathlib import Path
 from typing import ClassVar
 
+from rich.text import Text
 from textual.message import Message
 from textual.widgets import DataTable
 
@@ -99,9 +100,9 @@ class FileTableView(SiftDataTableView):
             )
             col_map = {
                 "name": row_label,
-                "length": format_size(f.size, self._human_sizes),
-                "mtime": format_datetime(f.mtime_ns),
-                "ctime": format_datetime(f.ctime_ns),
+                "length": Text(format_size(f.size, self._human_sizes), justify="right"),
+                "mtime": Text(format_datetime(f.mtime_ns), justify="right"),
+                "ctime": Text(format_datetime(f.ctime_ns), justify="right"),
             }
             cells = [col_map[k] for _, k, _ in self._columns_spec if k in col_map]
             self.add_row(*cells, key=f.identity)

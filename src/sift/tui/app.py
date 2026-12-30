@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import logging
 from collections.abc import Mapping
+from contextlib import suppress
 from pathlib import Path
 
 from textual import on
@@ -215,7 +216,8 @@ class SiftApp(ScanMixin, ActionsMixin, EventLogicMixin, DumpMixin, App[None]):
         with log_phase(
             "current_file_changed", logger, {"path": rel_path, "size": size}, level=TRACE
         ):
-            self.query_one(PreviewPane).load(msg.source_file)
+            with suppress(NoMatches):
+                self.query_one(PreviewPane).load(msg.source_file)
             self._update_summary()
 
     def on_file_table_view_sort_changed(self, msg: FileTableView.SortChanged) -> None:

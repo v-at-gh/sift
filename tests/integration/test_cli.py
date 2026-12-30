@@ -143,4 +143,3 @@ def test_cli_yaml_json_flags(tmp_path: Path, isolated_home: Path) -> None:
     text = out.read_text(encoding="utf-8")
     assert '{"name":"sift"}' in text
     assert "key: value" in text
-

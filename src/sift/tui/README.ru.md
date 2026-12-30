@@ -48,7 +48,7 @@ flowchart LR
 - `current_file() -> SourceFile | None`: Возвращает выделенный в данный момент файл, если есть.
 - `current_kind_and_item() -> tuple[str | None, Path | SourceFile | None]`: Возвращает тип элемента и объект под курсором.
 
-`FileTreeView`, `FileTableView` и `SelectedFilesView` наследуются от `SiftDataTableView` (`src/sift/tui/widgets/base.py`), который централизует общую инициализацию DataTable (`COLUMNS`), отслеживание курсора (`_current_key`), переформатирование размеров, события подсветки строк и вспомогательные функции сортировки заголовков.
+`FileTreeView`, `FileTableView` и `SelectedFilesView` наследуются от `SiftDataTableView` (`src/sift/tui/widgets/base.py`), который централизует общую инициализацию DataTable (`COLUMNS`), отслеживание курсора (`_current_key`), переформатирование размеров, выравнивание числовых и дата-колонок по правому краю (Rich Text), адаптивное изменение ширины колонок при изменении размера (`_update_name_width`), события подсветки строк и вспомогательные функции сортировки заголовков.
 
 ### Настраиваемые колонки представлений и окно настроек
 - **Схема конфигурации**: Представления настраиваются в `.sift.toml` или `siftrc.toml` в секциях `[views.<view_key>]` (например, `[views.table]` с `columns = ["name", "mtime", "length", "ctime"]`).
