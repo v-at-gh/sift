@@ -95,7 +95,7 @@ jobs:
         timeout-minutes: 10
 
       - name: Run pytest
-        run: uv run --locked pytest
+        run: uv run --locked pytest -n auto -q
         timeout-minutes: 10
         env:
           PYTHONUNBUFFERED: "1"

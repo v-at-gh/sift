@@ -63,4 +63,4 @@ jobs:
           cache-dependency-glob: uv.lock
           python-version: ${{ matrix.python-version }}
       - run: uv sync --locked --all-groups --extra kotlin
-      - run: uv run --locked pytest
+      - run: uv run --locked pytest -n auto -q

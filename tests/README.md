@@ -1,7 +1,7 @@
 | [Русский](README.ru.md) |
 
-***WARNING: This application is currently under active development (Alpha release).  
-Features may change, and bugs may exist.  
+***WARNING: This application is currently under active development (Alpha release).
+Features may change, and bugs may exist.
 Use with caution!***
 
 # Test guide
@@ -11,7 +11,7 @@ Use with caution!***
 Run all tests or run specific categories using pytest markers:
 
 ```bash
-# Run all tests
+# Run all tests (runs in parallel by default via pytest-xdist; use `-n 0` for sequential)
 uv run pytest
 
 # Run only fast unit tests
@@ -97,5 +97,5 @@ This table names the test files that exercise each implementation area.
 
 ## Adding a test
 
-Use `tmp_path` for files and add `isolated_home` when a test touches config or cache behavior.  
+Use `tmp_path` for files and add `isolated_home` when a test touches config or cache behavior.
 Import `SiftApp` from `sift.tui` for app tests.

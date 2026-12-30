@@ -2,8 +2,8 @@
 
 | [Русский](README.ru.md) |
 
-***WARNING: This application is currently under active development (Alpha release).  
-Features may change, and bugs may exist.  
+***WARNING: This application is currently under active development (Alpha release).
+Features may change, and bugs may exist.
 Use with caution!***
 
 SIFT's Interactive File Trawler scans source trees, lets you select files, and writes them into a marked dump with optional content transformations.
@@ -375,11 +375,11 @@ Install the pre-commit hooks once:
 uv run pre-commit install
 ```
 
-Run the test suite:
+Run the test suite (runs in parallel by default via `pytest-xdist`; use `-n 0` for sequential execution/debugging):
 
 ```bash
 uv run pytest
 ```
 
-See [tests/README.md](tests/README.md) for fixtures and the test map.  
+See [tests/README.md](tests/README.md) for fixtures and the test map.
 See [src/sift/README.md](src/sift/README.md) for architecture and module contracts.

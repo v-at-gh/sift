@@ -1,7 +1,7 @@
 | [Русский](README.ru.md) |
 
-***WARNING: This application is currently under active development (Alpha release).  
-Features may change, and bugs may exist.  
+***WARNING: This application is currently under active development (Alpha release).
+Features may change, and bugs may exist.
 Use with caution!***
 
 # Source package reference
