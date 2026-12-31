@@ -236,3 +236,80 @@ def test_layout_mode_invalid_falls_back(tmp_path: Path) -> None:
     target.write_text('[layout]\nmode = "weird"\n', encoding="utf-8")
     cfg = load_config(cwd=tmp_path)
     assert cfg.layout.mode == "tabs"
+
+
+def test_pin_marker_default_unicode(isolated_home: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv("TERM", raising=False)
+    cfg = load_config()
+    from sift.config import resolve_pin_marker
+
+    assert resolve_pin_marker(cfg.ui) == "⚑"
+
+
+def test_pin_marker_from_config(tmp_path: Path, isolated_home: Path) -> None:
+    target = tmp_path / ".sift.toml"
+    target.write_text('[ui]\npin_marker = "*"\n', encoding="utf-8")
+    cfg = load_config(cwd=tmp_path)
+    from sift.config import resolve_pin_marker
+
+    assert resolve_pin_marker(cfg.ui) == "*"
+
+
+def test_pin_marker_tty_fallback(isolated_home: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("TERM", "linux")
+    cfg = load_config()
+    from sift.config import resolve_pin_marker
+
+    assert resolve_pin_marker(cfg.ui) == "*"
+
+
+def test_pin_marker_explicit_wins_over_tty(
+    tmp_path: Path, isolated_home: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("TERM", "linux")
+    target = tmp_path / ".sift.toml"
+    target.write_text('[ui]\npin_marker = "★"\n', encoding="utf-8")
+    cfg = load_config(cwd=tmp_path)
+    from sift.config import resolve_pin_marker
+
+    assert resolve_pin_marker(cfg.ui) == "★"
+
+
+def test_pin_marker_invalid_type(tmp_path: Path, isolated_home: Path) -> None:
+    target = tmp_path / ".sift.toml"
+    target.write_text("[ui]\npin_marker = 123\n", encoding="utf-8")
+    cfg = load_config(cwd=tmp_path)
+    from sift.config import resolve_pin_marker
+
+    assert cfg.ui.pin_marker is None
+    assert resolve_pin_marker(cfg.ui) == "⚑"
+
+
+def test_pin_marker_empty_string(tmp_path: Path, isolated_home: Path) -> None:
+    target = tmp_path / ".sift.toml"
+    target.write_text('[ui]\npin_marker = ""\n', encoding="utf-8")
+    cfg = load_config(cwd=tmp_path)
+    from sift.config import resolve_pin_marker
+
+    assert cfg.ui.pin_marker is None
+    assert resolve_pin_marker(cfg.ui) == "⚑"
+
+
+def test_pin_marker_multi_char(tmp_path: Path, isolated_home: Path) -> None:
+    target = tmp_path / ".sift.toml"
+    target.write_text('[ui]\npin_marker = "ab"\n', encoding="utf-8")
+    cfg = load_config(cwd=tmp_path)
+    from sift.config import resolve_pin_marker
+
+    assert cfg.ui.pin_marker is None
+    assert resolve_pin_marker(cfg.ui) == "⚑"
+
+
+def test_sift_config_path_env(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    cfg_file = tmp_path / "custom_siftrc.toml"
+    cfg_file.write_text('[ui]\npin_marker = "x"\n', encoding="utf-8")
+    monkeypatch.setenv("SIFT_CONFIG_PATH", str(cfg_file))
+    cfg = load_config()
+    from sift.config import resolve_pin_marker
+
+    assert resolve_pin_marker(cfg.ui) == "x"

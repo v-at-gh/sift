@@ -86,6 +86,7 @@ class ViewConfig:
 @dataclass
 class UiConfig:
     theme: str = "textual-dark"
+    pin_marker: str | None = None
 
 
 @dataclass
@@ -134,6 +135,8 @@ def resolve_scan(scan: ScanConfig) -> tuple[list[str], list[str], list[str]]:
 
 
 def _user_config_path() -> Path:
+    if env_path := os.environ.get("SIFT_CONFIG_PATH"):
+        return Path(env_path).expanduser()
     xdg = os.environ.get("XDG_CONFIG_HOME") or str(Path.home() / ".config")
     return Path(xdg) / "sift" / "siftrc.toml"
 
@@ -208,6 +211,21 @@ def _merge(into: SiftConfig, data: dict[str, Any]) -> None:
                     "Unknown theme %r in config, falling back to 'textual-dark'", t
                 )
                 into.ui.theme = "textual-dark"
+        if "pin_marker" in u:
+            pm = u["pin_marker"]
+            import logging
+
+            logger = logging.getLogger("sift")
+            if not isinstance(pm, str):
+                logger.warning("Invalid pin_marker %r in config (must be a string), ignoring", pm)
+            elif not pm:
+                logger.warning("Invalid pin_marker %r in config (must not be empty), ignoring", pm)
+            elif len(pm) > 1:
+                logger.warning(
+                    "Invalid pin_marker %r in config (must be a single character), ignoring", pm
+                )
+            else:
+                into.ui.pin_marker = pm
     if "layout" in data:
         layout_data = data["layout"]
         if isinstance(layout_data, dict):
@@ -222,6 +240,15 @@ def _merge(into: SiftConfig, data: dict[str, Any]) -> None:
                         "Unknown layout mode %r in config, falling back to 'tabs'", mode
                     )
                     into.layout.mode = "tabs"
+
+
+def resolve_pin_marker(ui: UiConfig) -> str:
+    """Return the pin marker to use, considering fallback."""
+    if ui.pin_marker is not None:
+        return ui.pin_marker
+    if os.environ.get("TERM", "") == "linux":
+        return "*"
+    return "⚑"
 
 
 def load_config(*, cwd: Path | None = None) -> SiftConfig:
