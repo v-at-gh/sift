@@ -21,7 +21,7 @@ from ..messages import CurrentFileChanged
 
 def get_pin_marker(widget: Any, pinned: bool) -> str:
     if not pinned:
-        return " "
+        return ""
     try:
         from ...config import resolve_pin_marker
 

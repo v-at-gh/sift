@@ -87,6 +87,22 @@ class FileTreeView(SiftDataTableView):
         self._row_sizes: dict[str, int] = {}
         self._index_of: dict[str, int] = {}
 
+    def _render_file_name(
+        self,
+        prefix: str,
+        source_file: SourceFile,
+        selected: bool,
+        pinned: bool,
+    ) -> Text:
+        text = Text()
+        text.append(prefix, style="dim")
+        text.append(file_marker(selected), style="bold" if selected else "dim")
+        text.append(f" {source_file.path.name}", style="bold" if selected else "dim")
+        pin_char = get_pin_marker(self, pinned)
+        if pin_char:
+            text.append(f" {pin_char}", style="bold" if pinned else "dim")
+        return text
+
     # --- public API ---
 
     def rebuild(
@@ -119,11 +135,9 @@ class FileTreeView(SiftDataTableView):
             key = f"file:{f.identity}"
             selection = engine.selection
             selected = selection.is_selected(f) if selection is not None else False
-            style = "bold" if selected else "dim"
-            text = Text()
-            text.append(full_prefix, style="dim")
-            text.append(file_marker(selected), style=style)
-            text.append(f" {f.path.name}", style=style)
+            pins = getattr(self.app, "pins", None)
+            pinned = pins.contains(f.identity) if pins is not None else False
+            text = self._render_file_name(full_prefix, f, selected, pinned)
             rows.append((key, text, full_prefix, f.size, f.mtime_ns, ("file", f)))
 
         def walk(directory: Path, ancestors: list[bool]) -> None:
@@ -203,12 +217,7 @@ class FileTreeView(SiftDataTableView):
                         selection = engine.selection
                         selected = selection.is_selected(item) if selection is not None else False
                         pinned = pins.contains(item.identity) if pins is not None else False
-                        pin_char = get_pin_marker(self, pinned)
-                        text = Text()
-                        text.append(prefix, style="dim")
-                        text.append(file_marker(selected), style="bold" if selected else "dim")
-                        text.append(pin_char, style="bold" if pinned else "dim")
-                        text.append(f" {item.path.name}", style="bold" if selected else "dim")
+                        text = self._render_file_name(prefix, item, selected, pinned)
                         self.update_cell(key, "name", text)
                         file_count += 1
                     else:
