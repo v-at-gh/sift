@@ -131,28 +131,56 @@ class ActionsMixin:
         target = table if active == tree else tree
         view_host.set_active_view(target)
 
+    def _focus_pane_by_index(self, idx: int) -> None:
+        view_host = self.query_one(ViewHost)
+        if not isinstance(view_host, PanesViewHost):
+            return
+        views = list(view_host.iter_visible_views())
+        if idx < len(views):
+            view_host.set_active_view(views[idx])
+
     def action_show_tree(self) -> None:
         if isinstance(self.focused, Input):
+            return
+        view_host = self.query_one(ViewHost)
+        if isinstance(view_host, PanesViewHost):
+            self._focus_pane_by_index(0)
             return
         self._show_view_by_id("#file-tree")
 
     def action_show_table(self) -> None:
         if isinstance(self.focused, Input):
             return
+        view_host = self.query_one(ViewHost)
+        if isinstance(view_host, PanesViewHost):
+            self._focus_pane_by_index(1)
+            return
         self._show_view_by_id("#file-table")
 
     def action_show_selected(self) -> None:
         if isinstance(self.focused, Input):
+            return
+        view_host = self.query_one(ViewHost)
+        if isinstance(view_host, PanesViewHost):
+            self._focus_pane_by_index(2)
             return
         self._show_view_by_id("#file-selected")
 
     def action_show_preview(self) -> None:
         if isinstance(self.focused, Input):
             return
+        view_host = self.query_one(ViewHost)
+        if isinstance(view_host, PanesViewHost):
+            self._focus_pane_by_index(3)
+            return
         self._show_view_by_id("#preview-view")
 
     def action_show_log(self) -> None:
         if isinstance(self.focused, Input):
+            return
+        view_host = self.query_one(ViewHost)
+        if isinstance(view_host, PanesViewHost):
+            self._focus_pane_by_index(4)
             return
         self._show_view_by_id("#log-view")
 

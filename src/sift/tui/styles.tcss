@@ -74,6 +74,11 @@ PanesViewHost {
 PanesViewHost > * {
 	width: 1fr;
 	height: 1fr;
+	border: solid $panel;
+}
+
+PanesViewHost > *:focus-within {
+	border: solid $accent;
 }
 
 #file-tree,
