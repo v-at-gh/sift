@@ -12,9 +12,9 @@ import pytest
 from sift.logging_utils import TRACE
 
 
-@pytest.fixture
-def isolated_home(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
-    """Redirect HOME/XDG and cwd so tests never touch the developer's files."""
+@pytest.fixture(autouse=True)
+def _isolated_env(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Autouse: isolate HOME/XDG for every test (no chdir)."""
     home = tmp_path / "home"
     config = home / ".config"
     cache = home / ".cache"
@@ -27,8 +27,13 @@ def isolated_home(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     monkeypatch.setenv("XDG_CACHE_HOME", str(cache))
     for name in ("SIFT_SCAN_PRESETS", "SIFT_CACHE_PATH", "SIFT_NO_CACHE"):
         monkeypatch.delenv(name, raising=False)
+
+
+@pytest.fixture
+def isolated_home(tmp_path: Path, _isolated_env, monkeypatch: pytest.MonkeyPatch) -> Path:
+    """HOME/XDG (via _isolated_env) + cwd isolation."""
     monkeypatch.chdir(tmp_path)  # no repo .sift.toml
-    return home
+    return tmp_path / "home"
 
 
 @pytest.fixture
