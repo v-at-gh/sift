@@ -160,7 +160,7 @@ quit = "q"                       # default: "q"
 | `swift`      | Включает `*.swift`.                                                                    |
 | `csharp`     | Включает `*.cs` и `*.csproj`.                                                          |
 
-Компонируйте пресеты, указав их имена в `.sift.toml`:
+Компонуйте пресеты, указав их имена в `.sift.toml`:
 
 ```toml
 [scan]
@@ -186,8 +186,10 @@ exclude_dirs = []
 usage: sift [-h] [-o FILE] [--dry-run | --stdout] [--exclude GLOB[,GLOB...]]
             [--exclude-dir GLOB[,GLOB...]] [--include GLOB[,GLOB...]]
             [--file-format TEMPLATE] [--absolute-paths] [--remove-comments]
-            [--remove-docs] [--compact-json] [--strip-leading-whitespace]
-            [--restore DUMP TARGET] [--force]
+            [--remove-docs] [--compact-json] [--python-spaces-to-tabs]
+            [--python-tabs-to-spaces] [--yaml-to-json] [--json-to-yaml]
+            [--strip-leading-whitespace] [--restore DUMP TARGET] [--force]
+            [--no-gitignore]
             [DIR ...]
 
 SIFT -- SIFT's Interactive File Trawler. Concatenate selected source files.
@@ -214,12 +216,17 @@ options:
   --remove-comments
   --remove-docs
   --compact-json
+  --python-spaces-to-tabs
+  --python-tabs-to-spaces
+  --yaml-to-json
+  --json-to-yaml
   --strip-leading-whitespace
   --restore DUMP TARGET
                         restore files from a SIFT dump into TARGET (ignores
                         DIR arguments)
   --force               with --restore: overwrite existing files (default:
                         refuse)
+  --no-gitignore        Do not apply .gitignore rules when scanning files.
 ```
 
 | Флаг                                           | Значение по умолчанию                      | Использование                                                                                 |
@@ -240,6 +247,7 @@ options:
 | `--strip-leading-whitespace`                   | Выключен.                                  | Обрезает начальные пробелы, кроме форматов, обработанных как небезопасные.                    |
 | `--restore DUMP TARGET`                        | Не выбран.                                 | Восстанавливает записи из дампа SIFT в TARGET (игнорирует аргументы source directory).        |
 | `--force`                                      | Выключен.                                  | Позволяет перезаписывать файлы с помощью `--restore`.                                         |
+| `--no-gitignore`                               | Выключен.                                  | Отключает учёт правил `.gitignore` при сканировании файлов.                                   |
 
 Флаги `store_true` по умолчанию равны `false`, а значения по умолчанию для парсера вывода/шаблонов — `None` (`src/sift/cli.py:33-84`). Команда требует исходный каталог для сканирования и режим вывода (`src/sift/cli.py:89-107`).
 
@@ -249,7 +257,8 @@ TUI также принимает `--include`, `--exclude` и `--exclude-dir`. �
 
 ```text
 usage: sift-tui [-h] [--include GLOB[,GLOB...]] [--exclude GLOB[,GLOB...]]
-                [--exclude-dir GLOB[,GLOB...]]
+                [--exclude-dir GLOB[,GLOB...]] [--debug [LEVEL]]
+                [--no-gitignore]
                 [DIR ...]
 
 SIFT -- SIFT's Interactive File Trawler.
@@ -269,6 +278,9 @@ options:
   --exclude-dir GLOB[,GLOB...]
                         exclude matching directories (repeatable; replaces
                         config/preset excludes)
+  --debug [LEVEL]       Enable debug logging (debug, trace). Logs to
+                        ~/.cache/sift/sift-debug.log or SIFT_DEBUG_LOG.
+  --no-gitignore        Do not apply .gitignore rules when scanning files.
 ```
 
 ### `sift-restore`

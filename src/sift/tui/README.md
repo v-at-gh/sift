@@ -60,6 +60,12 @@ Both `FileTreeView`, `FileTableView`, and `SelectedFilesView` inherit from `Sift
 2. In `SiftApp.compose()`, instantiate the view and append it to `self.file_views` (the view registry).
 3. The app automatically manages scans, view invalidation, marker refreshes, sizing, and tab switching via the registry without hardcoding view class names.
 
+## PanesViewHost & Layout Configuration
+
+- **PanesViewHost (`src/sift/tui/widgets/view_host.py`)**: Manages multi-pane side-by-side views (Tree, Table, Selected Files, Preview) with reactive focus borders and pane active states.
+- **Layout Configuration (`[layout]` section)**: Configured in `.sift.toml` or `siftrc.toml` to select layout mode (`mode = "panes"` or `"tabs"`).
+- **Focus Keybindings**: Positional hotkeys (`1`, `2`, `3`, `4`) and traversal shortcuts (`ctrl+h`, `ctrl+l`, `ctrl+tab`) control pane focus.
+
 ## Debug Logging & CLI Flag
 
 Use the `--debug` flag (`sift-tui --debug`) or set environment variable `SIFT_DEBUG=1` to enable file-based debug logging.

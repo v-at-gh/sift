@@ -186,8 +186,10 @@ This is the verbatim output of `uv run sift --help`.
 usage: sift [-h] [-o FILE] [--dry-run | --stdout] [--exclude GLOB[,GLOB...]]
             [--exclude-dir GLOB[,GLOB...]] [--include GLOB[,GLOB...]]
             [--file-format TEMPLATE] [--absolute-paths] [--remove-comments]
-            [--remove-docs] [--compact-json] [--strip-leading-whitespace]
-            [--restore DUMP TARGET] [--force]
+            [--remove-docs] [--compact-json] [--python-spaces-to-tabs]
+            [--python-tabs-to-spaces] [--yaml-to-json] [--json-to-yaml]
+            [--strip-leading-whitespace] [--restore DUMP TARGET] [--force]
+            [--no-gitignore]
             [DIR ...]
 
 SIFT -- SIFT's Interactive File Trawler. Concatenate selected source files.
@@ -214,12 +216,17 @@ options:
   --remove-comments
   --remove-docs
   --compact-json
+  --python-spaces-to-tabs
+  --python-tabs-to-spaces
+  --yaml-to-json
+  --json-to-yaml
   --strip-leading-whitespace
   --restore DUMP TARGET
                         restore files from a SIFT dump into TARGET (ignores
                         DIR arguments)
   --force               with --restore: overwrite existing files (default:
                         refuse)
+  --no-gitignore        Do not apply .gitignore rules when scanning files.
 ```
 
 | Flag                                           | Default                           | Use                                                                    |
@@ -250,7 +257,8 @@ The TUI also accepts `--include`, `--exclude`, and `--exclude-dir`. These repeat
 
 ```text
 usage: sift-tui [-h] [--include GLOB[,GLOB...]] [--exclude GLOB[,GLOB...]]
-                [--exclude-dir GLOB[,GLOB...]]
+                [--exclude-dir GLOB[,GLOB...]] [--debug [LEVEL]]
+                [--no-gitignore]
                 [DIR ...]
 
 SIFT -- SIFT's Interactive File Trawler.
@@ -270,6 +278,9 @@ options:
   --exclude-dir GLOB[,GLOB...]
                         exclude matching directories (repeatable; replaces
                         config/preset excludes)
+  --debug [LEVEL]       Enable debug logging (debug, trace). Logs to
+                        ~/.cache/sift/sift-debug.log or SIFT_DEBUG_LOG.
+  --no-gitignore        Do not apply .gitignore rules when scanning files.
 ```
 
 ### `sift-restore`
