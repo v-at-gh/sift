@@ -167,13 +167,19 @@ preview_wrap = "w"               # default: "w"
 quit = "q"                       # default: "q"
 ```
 
-The supported environment variables are `SIFT_SCAN_PRESETS`, `SIFT_CACHE_PATH`, and `SIFT_NO_CACHE=1` (`src/sift/config.py:177-183`).
+The supported environment variables are `SIFT_SCAN_PRESETS`, `SIFT_CACHE_PATH`,
+and `SIFT_NO_CACHE=1` (`src/sift/config.py:177-183`).
 
-`include_add`, `exclude_add`, and `exclude_dirs_add` append to the resolved preset or configured lists. They do not replace those lists (`src/sift/config.py:98-101`). A CLI include, exclude, or exclude-directory argument replaces its corresponding configured value (`src/sift/config.py:187-212`).
+`include_add`, `exclude_add`, and `exclude_dirs_add` append to the resolved
+preset or configured lists. They do not replace those lists
+(`src/sift/config.py:98-101`). A CLI include, exclude, or exclude-directory
+argument replaces its corresponding configured value
+(`src/sift/config.py:187-212`).
 
 ## Presets
 
-The names and patterns below are read from `PRESETS` in `src/sift/presets.py:12-21`.
+The names and patterns below are read from `PRESETS` in
+`src/sift/presets.py:12-21`.
 
 | Preset       | Files or directories named by the preset                                                         |
 | ------------ | ------------------------------------------------------------------------------------------------ |
@@ -193,7 +199,8 @@ Compose presets by naming them in `.sift.toml`:
 presets = ["base", "python"]
 ```
 
-Set `presets = []` to disable the default `base` preset. Add explicit patterns when disabling it:
+Set `presets = []` to disable the default `base` preset. Add explicit patterns
+when disabling it:
 
 ```toml
 [scan]
@@ -275,11 +282,15 @@ options:
 | `--force`                                      | Off.                              | Allows overwriting files with `--restore`.                             |
 | `--no-gitignore`                               | Off.                              | Disables respecting `.gitignore` rules during file scanning.           |
 
-The `store_true` flags default to false, and output/template parser defaults are `None` (`src/sift/cli.py:33-84`). The command requires a source directory for scanning and an output mode (`src/sift/cli.py:89-107`).
+The `store_true` flags default to false, and output/template parser defaults
+are `None` (`src/sift/cli.py:33-84`). The command requires a source directory
+for scanning and an output mode (`src/sift/cli.py:89-107`).
 
 ### `sift-tui`
 
-The TUI also accepts `--include`, `--exclude`, and `--exclude-dir`. These repeatable options replace the corresponding config or preset values, as shown by `uv run sift-tui --help` and implemented in `tui/cli.py:23-43`.
+The TUI also accepts `--include`, `--exclude`, and `--exclude-dir`. These
+repeatable options replace the corresponding config or preset values, as shown
+by `uv run sift-tui --help` and implemented in `tui/cli.py:23-43`.
 
 ```text
 usage: sift-tui [-h] [--include GLOB[,GLOB...]] [--exclude GLOB[,GLOB...]]
@@ -336,25 +347,48 @@ options:
 | `--dry-run`      | Off.            | Prints paths without writing.            |
 | `--force`        | Off.            | Allows existing files to be overwritten. |
 
-The restore parser defines both flags as `store_true`, so they are false when absent (`src/sift/restore_cli.py:18-27`).
+The restore parser defines both flags as `store_true`, so they are false when
+absent (`src/sift/restore_cli.py:18-27`).
 
 ## TUI guide
 
-The UI has a left Extensions pane, center tabs for Tree, Table, Preview, and Log, and a right Actions pane with transformation checkboxes and a `DUMP` button (`src/sift/tui/app.py:93-121`, `src/sift/tui/widgets/actions.py:68-73`). The filter row contains compact view and selection inputs plus add, replace, and remove controls; its row height is one terminal line (`src/sift/tui/styles.tcss:11-15`).
+The UI has a left Extensions pane, center tabs for Tree, Table, Preview, and
+Log, and a right Actions pane with transformation checkboxes and a `DUMP`
+button (`src/sift/tui/app.py:93-121`, `src/sift/tui/widgets/actions.py:68-73`).
+The filter row contains compact view and selection inputs plus add, replace,
+and remove controls; its row height is one terminal line
+(`src/sift/tui/styles.tcss:11-15`).
 
-Selection circles show `&#9711;` for none, `&#9684;` for partial, and `&#9679;` for full selection. None is dim, partial is normal brightness, and full is bold (`src/sift/tui/format.py:11-16`, `src/sift/tui/format.py:27-47`). A single selected file is bold; an unselected file is dim (`src/sift/tui/widgets/file_table.py:112-125`).
+Selection circles show `&#9711;` for none, `&#9684;` for partial, and `&#9679;`
+for full selection. None is dim, partial is normal brightness, and full is bold
+(`src/sift/tui/format.py:11-16`, `src/sift/tui/format.py:27-47`). A single
+selected file is bold; an unselected file is dim
+(`src/sift/tui/widgets/file_table.py:112-125`).
 
-Click the Table headers `Length`, `Modified`, or `Changed` to sort the table; clicking the same header reverses the current order (`src/sift/tui/widgets/file_table.py:67-80`, `src/sift/tui/widgets/file_table.py:167-194`). Tree headers `Files`, `Length`, and `Modified` also sort their rows (`src/sift/tui/widgets/file_tree.py:160-164`, `src/sift/tui/widgets/file_tree.py:365-377`). Larger lengths and newer timestamps come first when those sort keys are first selected.
+Click the Table headers `Length`, `Modified`, or `Changed` to sort the table;
+clicking the same header reverses the current order
+(`src/sift/tui/widgets/file_table.py:67-80`,
+`src/sift/tui/widgets/file_table.py:167-194`). Tree headers `Files`, `Length`,
+and `Modified` also sort their rows
+(`src/sift/tui/widgets/file_tree.py:160-164`,
+`src/sift/tui/widgets/file_tree.py:365-377`). Larger lengths and newer
+timestamps come first when those sort keys are first selected.
 
-Press `DUMP` to open a modal for the output path. If the path already exists, a second modal asks whether to overwrite it (`src/sift/tui/app.py:547-559`, `src/sift/tui/app.py:599-605`, `src/sift/tui/screens/overwrite.py:66-111`).
+Press `DUMP` to open a modal for the output path. If the path already exists, a
+second modal asks whether to overwrite it (`src/sift/tui/app.py:547-559`,
+`src/sift/tui/app.py:599-605`, `src/sift/tui/screens/overwrite.py:66-111`).
 
-The preview shows a binary-file message instead of contents when it detects a NUL byte in the first 8192 bytes. It also skips text files larger than 512 KiB and shows their sizes (`src/sift/core.py:107-119`, `src/sift/tui/widgets/preview.py:39-58`, `src/sift/tui/format.py:9`).
+The preview shows a binary-file message instead of contents when it detects a
+NUL byte in the first 8192 bytes. It also skips text files larger than 512 KiB
+and shows their sizes (`src/sift/core.py:107-119`,
+`src/sift/tui/widgets/preview.py:39-58`, `src/sift/tui/format.py:9`).
 
 See the keybinding table under [TUI keybindings](#tui-keybindings).
 
 ## TUI keybindings
 
-These defaults are fields of `KeysConfig` (`src/sift/config.py:45-68`). Configure a binding by its field name under `[keys]`.
+These defaults are fields of `KeysConfig` (`src/sift/config.py:45-68`).
+Configure a binding by its field name under `[keys]`.
 
 | Key           | Action                                                      | `KeysConfig` field       |
 | ------------- | ----------------------------------------------------------- | ------------------------ |
@@ -379,15 +413,30 @@ These defaults are fields of `KeysConfig` (`src/sift/config.py:45-68`). Configur
 | `w`           | Toggle Preview line wrapping.                               | `preview_wrap`           |
 | `q`           | Quit.                                                       | `quit`                   |
 
-When Preview has focus, `j`, `k`, `ctrl+n`, `ctrl+p`, `ctrl+f`, `ctrl+b`, `g`, `G`, `h`, and `l` scroll it. The preview scroll handling is implemented in `PreviewPane.on_key` (`src/sift/tui/widgets/preview.py:64-90`). `enter` expands or collapses a Tree directory and toggles a file selection (`src/sift/tui/widgets/file_tree.py:345-358`). `ctrl+q` is a hard-coded ignored binding (`src/sift/tui/bindings.py:40`).
+When Preview has focus, `j`, `k`, `ctrl+n`, `ctrl+p`, `ctrl+f`, `ctrl+b`, `g`,
+`G`, `h`, and `l` scroll it. The preview scroll handling is implemented in
+`PreviewPane.on_key` (`src/sift/tui/widgets/preview.py:64-90`). `enter` expands
+or collapses a Tree directory and toggles a file selection
+(`src/sift/tui/widgets/file_tree.py:345-358`). `ctrl+q` is a hard-coded ignored
+binding (`src/sift/tui/bindings.py:40`).
 
 ## Cache
 
-The default database is `~/.cache/sift/index.sqlite3`; `XDG_CACHE_HOME` is used when set (`src/sift/cache.py:33-40`). Schema v2 stores path, size, `mtime_ns`, `ctime_ns`, inode, device, checksum, checksum algorithm, and `last_seen` (`src/sift/cache.py:12-30`). WAL mode is enabled to allow concurrent reader and writer connections (`src/sift/cache.py:55-71`).
+The default database is `~/.cache/sift/index.sqlite3`; `XDG_CACHE_HOME` is used
+when set (`src/sift/cache.py:33-40`). Schema v2 stores path, size, `mtime_ns`,
+`ctime_ns`, inode, device, checksum, checksum algorithm, and `last_seen`
+(`src/sift/cache.py:12-30`). WAL mode is enabled to allow concurrent reader and
+writer connections (`src/sift/cache.py:55-71`).
 
-The checksum is reused while size and `mtime_ns` match. A changed size or modification time clears the stored checksum, so the next request recomputes SHA-256 (`src/sift/cache.py:97-122`, `src/sift/cache.py:137-173`). `ctime_ns` is stored but is not part of that invalidation comparison.
+The checksum is reused while size and `mtime_ns` match. A changed size or
+modification time clears the stored checksum, so the next request recomputes
+SHA-256 (`src/sift/cache.py:97-122`, `src/sift/cache.py:137-173`). `ctime_ns`
+is stored but is not part of that invalidation comparison.
 
-Remove the database to reset the index, or set `SIFT_NO_CACHE=1` to disable the cache. The TUI writes its session log to `~/.cache/sift/session.log` by default, under the XDG-aware cache directory (`src/sift/tui/widgets/log_pane.py:42-79`).
+Remove the database to reset the index, or set `SIFT_NO_CACHE=1` to disable the
+cache. The TUI writes its session log to `~/.cache/sift/session.log` by
+default, under the XDG-aware cache directory
+(`src/sift/tui/widgets/log_pane.py:42-79`).
 
 ## Development
 
@@ -404,7 +453,8 @@ Type check:
 uv run mypy src/sift
 ```
 
-*Note: `mypy src/sift` checks application source code. Test files are type-checked separately (see roadmap).*
+*Note: `mypy src/sift` checks application source code.
+Test files are type-checked separately (see roadmap).*
 
 Install the pre-commit hooks once:
 
