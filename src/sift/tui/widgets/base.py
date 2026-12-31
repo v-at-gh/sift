@@ -19,6 +19,18 @@ from ..format import format_size
 from ..messages import CurrentFileChanged
 
 
+def get_pin_marker(widget: Any, pinned: bool) -> str:
+    if not pinned:
+        return " "
+    try:
+        from ...config import resolve_pin_marker
+
+        cfg = widget.app._config
+        return resolve_pin_marker(cfg.ui)
+    except Exception:  # noqa: BLE001
+        return "⚑"
+
+
 @runtime_checkable
 class FileView(Protocol):
     @property

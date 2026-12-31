@@ -51,6 +51,10 @@ def styled_selection_row(circle: str, label: str, style: str) -> Text:
     return Text(f"{circle} {label}", style=style or "")
 
 
+def styled_pin_row(circle: str, pin_char: str, label: str, style: str) -> Text:
+    return Text(f"{circle}{pin_char} {label}", style=style or "")
+
+
 def styled_extension_row(
     ext: str,
     *,

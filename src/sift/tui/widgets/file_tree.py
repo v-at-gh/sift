@@ -31,7 +31,7 @@ from ..messages import (
     DirectoryToggleRequested,
     FileToggleRequested,
 )
-from .base import SiftDataTableView
+from .base import SiftDataTableView, get_pin_marker
 
 logger = logging.getLogger("sift.tui")
 
@@ -187,6 +187,7 @@ class FileTreeView(SiftDataTableView):
                     pass
 
     def refresh_markers(self, engine: SiftEngine) -> None:
+        pins = getattr(self.app, "pins", None)
         update_count = 0
         dir_counts_count = 0
         file_count = 0
@@ -201,9 +202,12 @@ class FileTreeView(SiftDataTableView):
                     if isinstance(item, SourceFile):
                         selection = engine.selection
                         selected = selection.is_selected(item) if selection is not None else False
+                        pinned = pins.contains(item.identity) if pins is not None else False
+                        pin_char = get_pin_marker(self, pinned)
                         text = Text()
                         text.append(prefix, style="dim")
                         text.append(file_marker(selected), style="bold" if selected else "dim")
+                        text.append(pin_char, style="bold" if pinned else "dim")
                         text.append(f" {item.path.name}", style="bold" if selected else "dim")
                         self.update_cell(key, "name", text)
                         file_count += 1
@@ -214,7 +218,8 @@ class FileTreeView(SiftDataTableView):
                         text = Text()
                         text.append(prefix, style="dim")
                         text.append(selection_marker(dir_selected, dir_total), style=style)
-                        text.append(f" {item.name or str(item)}/", style=style)
+                        text.append("  ", style=style)
+                        text.append(f"{item.name or str(item)}/", style=style)
                         self.update_cell(key, "name", text)
                         dir_count += 1
                     update_count += 1

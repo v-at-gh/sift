@@ -29,6 +29,7 @@ from sift.logging_utils import TRACE, log_phase, trace
 
 from ..config import SiftConfig, load_config, resolve_scan
 from ..engine import SiftEngine
+from ..pins import PinnedFiles
 from .app_actions import ActionsMixin
 from .app_dump import DumpMixin
 from .app_events import EventLogicMixin
@@ -84,6 +85,7 @@ class SiftApp(ScanMixin, ActionsMixin, EventLogicMixin, DumpMixin, App[None]):
         self._bindings.bind("ctrl+shift+comma", "open_config_viewer", "Config", show=True)
         self._roots = roots or []
         self.engine: SiftEngine | None = None
+        self.pins = PinnedFiles()
         self.file_views: list[FileView] = []
         self._human_sizes = False
         self._dirty_views: set[str] = set()

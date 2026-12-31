@@ -11,9 +11,9 @@ from textual.widgets import DataTable
 
 from ...core import SourceFile
 from ...engine import SiftEngine
-from ..format import file_marker, format_datetime, format_size, styled_selection_row
+from ..format import file_marker, format_datetime, format_size, styled_pin_row
 from ..messages import FileToggleRequested
-from .base import SiftDataTableView
+from .base import SiftDataTableView, get_pin_marker
 
 
 class SelectedFilesView(SiftDataTableView):
@@ -68,11 +68,14 @@ class SelectedFilesView(SiftDataTableView):
 
         files.sort(key=sort_key, reverse=self._sort_reverse)
 
+        pins = getattr(self.app, "pins", None)
         with self._update_scope():
             for idx, f in enumerate(files):
                 disp_path = engine.get_display_path(f)
                 marker = file_marker(True)
-                row_label = styled_selection_row(marker, disp_path, "bold")
+                pinned = pins.contains(f.identity) if pins is not None else False
+                pin_char = get_pin_marker(self, pinned)
+                row_label = styled_pin_row(marker, pin_char, disp_path, "bold")
                 col_map = {
                     "name": row_label,
                     "length": Text(format_size(f.size, self._human_sizes), justify="right"),

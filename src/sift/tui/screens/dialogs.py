@@ -12,7 +12,7 @@ from textual.app import ComposeResult
 from textual.binding import Binding
 from textual.containers import Horizontal, Vertical
 from textual.screen import ModalScreen
-from textual.widgets import Button, Input, Label, OptionList, TextArea
+from textual.widgets import Button, DataTable, Input, Label, OptionList, Static, TextArea
 from textual.widgets.option_list import Option
 
 from ...config import (
@@ -23,6 +23,7 @@ from ...config import (
     save_view_columns,
 )
 from ...engine import SiftEngine
+from ...pins import PinnedFiles
 from ..widgets.base import FileView
 
 
@@ -505,3 +506,137 @@ class CommandPaletteScreen(ModalScreen[str | None]):
     def action_cursor_up(self) -> None:
         option_list = self.query_one("#command-options", OptionList)
         option_list.action_cursor_up()
+
+
+class PinnedFilesModalScreen(ModalScreen[None]):
+    """Modal dialog listing pinned files with options to unpin."""
+
+    BINDINGS: ClassVar[list[Binding | tuple[str, str] | tuple[str, str, str]]] = [
+        Binding("escape", "close", "Close"),
+        Binding("u", "unpin_current", "Unpin"),
+        Binding("delete", "unpin_current", "Unpin"),
+        Binding("down", "cursor_down", show=False),
+        Binding("up", "cursor_up", show=False),
+    ]
+
+    CSS = """
+    PinnedFilesModalScreen {
+        align: center middle;
+        background: $background 65%;
+    }
+    #pins-modal-dialog {
+        width: 80;
+        max-width: 90%;
+        height: 60%;
+        max-height: 25;
+        border: round $primary;
+        background: $surface;
+        padding: 1 2;
+    }
+    #pins-modal-title {
+        height: auto;
+        text-style: bold;
+        margin-bottom: 1;
+    }
+    #pins-table {
+        height: 1fr;
+        border: solid $panel;
+        margin-bottom: 1;
+    }
+    #pins-modal-empty {
+        height: 1fr;
+        content-align: center middle;
+        text-style: italic;
+        color: $text-muted;
+        margin-bottom: 1;
+    }
+    #pins-modal-footer {
+        height: auto;
+        color: $text-muted;
+    }
+    """
+
+    def __init__(self, pins: PinnedFiles, file_views: list[Any]) -> None:
+        super().__init__()
+        self.pins = pins
+        self.file_views = file_views
+
+    def compose(self) -> ComposeResult:
+        with Vertical(id="pins-modal-dialog"):
+            yield Label("Pinned Files", id="pins-modal-title")
+            items = self.pins.ordered()
+            if not items:
+                yield Static("No pinned files.", id="pins-modal-empty")
+            else:
+                table: DataTable = DataTable(
+                    id="pins-table", cursor_type="row", show_row_labels=False
+                )
+                table.add_column("#", key="order", width=4)
+                table.add_column("Path", key="path", width=45)
+                table.add_column("Size", key="size", width=12)
+                table.add_column("State", key="state", width=15)
+                yield table
+            yield Static(
+                "Press [b]u[/b] or [b]Delete[/b] to unpin · [b]Esc[/b] to close",
+                id="pins-modal-footer",
+            )
+
+    def on_mount(self) -> None:
+        self._populate_table()
+
+    def _populate_table(self) -> None:
+        try:
+            table = self.query_one("#pins-table", DataTable)
+        except Exception:  # noqa: BLE001
+            return
+        table.clear()
+        items = self.pins.ordered()
+        for idx, pf in enumerate(items, 1):
+            state = "Snapshot OK" if pf.snapshot is not None else (pf.snapshot_error or "Error")
+            table.add_row(
+                str(idx),
+                pf.display_path,
+                str(pf.size),
+                state,
+                key=pf.identity,
+            )
+
+    def action_unpin_current(self) -> None:
+        try:
+            table = self.query_one("#pins-table", DataTable)
+        except Exception:  # noqa: BLE001
+            return
+        if table.row_count == 0:
+            return
+        try:
+            row_key, _ = table.coordinate_to_cell_key(table.cursor_coordinate)
+            ident = str(row_key.value if hasattr(row_key, "value") else row_key)
+        except Exception:  # noqa: BLE001
+            return
+
+        self.pins.unpin(ident)
+        if hasattr(self.app, "_refresh_selection_labels"):
+            self.app._refresh_selection_labels()
+
+        items = self.pins.ordered()
+        if not items:
+            self.dismiss()
+        else:
+            self._populate_table()
+
+    def action_close(self) -> None:
+        self.dismiss()
+
+    def action_cursor_down(self) -> None:
+        try:
+            table = self.query_one("#pins-table", DataTable)
+            table.action_cursor_down()
+        except Exception:  # noqa: BLE001, S110
+            pass
+
+    def action_cursor_up(self) -> None:
+        try:
+            table = self.query_one("#pins-table", DataTable)
+            table.action_cursor_up()
+        except Exception:  # noqa: BLE001, S110
+            pass

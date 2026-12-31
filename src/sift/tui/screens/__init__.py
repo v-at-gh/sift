@@ -6,6 +6,7 @@ from .dialogs import (
     ConfigViewerModalScreen,
     DumpModalScreen,
     OverwriteConfirmationScreen,
+    PinnedFilesModalScreen,
     SettingsModalScreen,
 )
 
@@ -15,5 +16,6 @@ __all__ = [
     "ConfigViewerModalScreen",
     "DumpModalScreen",
     "OverwriteConfirmationScreen",
+    "PinnedFilesModalScreen",
     "SettingsModalScreen",
 ]

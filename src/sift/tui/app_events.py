@@ -10,6 +10,8 @@ from textual.widgets import Input, Label, Static
 
 from sift.logging_utils import log_phase, trace
 
+from ..pins import MAX_PINS
+
 from .widgets import (
     ActionsPane,
     ExtensionsPane,
@@ -24,6 +26,7 @@ logger = logging.getLogger("sift.tui")
 
 if TYPE_CHECKING:
     from ..engine import SiftEngine
+    from ..pins import PinnedFiles
     from .widgets.base import FileView
 
 VIEW_FILTER_DEBOUNCE = 0.25
@@ -33,6 +36,7 @@ SELECTION_COUNT_DEBOUNCE = 0.15
 class EventLogicMixin:
     if TYPE_CHECKING:
         engine: SiftEngine | None
+        pins: PinnedFiles
         file_views: list[FileView]
         _dirty_views: set[str]
 
@@ -212,6 +216,9 @@ class EventLogicMixin:
             visible_label += f" (showing {MAX_TABLE_ROWS})"
         current = self.query_one(PreviewPane).target
         path = f" · {current.path}" if current else ""
+        pins = getattr(self, "pins", None)
+        pinned_count = len(pins.ordered()) if pins is not None else 0
+        pinned_str = f" · Pinned: {pinned_count}/{MAX_PINS}" if pinned_count > 0 else ""
         self.query_one("#status", Static).update(
-            f"Discovered: {d} · Visible: {visible_label} · Matches: {matches} · Selected: {s}{path}"
+            f"Discovered: {d} · Visible: {visible_label} · Matches: {matches} · Selected: {s}{pinned_str}{path}"
         )

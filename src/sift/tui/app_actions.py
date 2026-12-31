@@ -22,12 +22,14 @@ if TYPE_CHECKING:
     from textual.widget import Widget
 
     from ..engine import SiftEngine
+    from ..pins import PinnedFiles
     from .widgets.base import FileView
 
 
 class ActionsMixin:
     if TYPE_CHECKING:
         engine: SiftEngine | None
+        pins: PinnedFiles
         file_views: list[FileView]
         _human_sizes: bool
         focused: Widget | None
@@ -35,6 +37,8 @@ class ActionsMixin:
         def query_one(self, *args: Any, **kwargs: Any) -> Any: ...
 
         def call_after_refresh(self, *args: Any, **kwargs: Any) -> Any: ...
+
+        def _refresh_selection_labels(self) -> None: ...
 
         def _toggle_extension(self, extension: str) -> None: ...
 
@@ -320,6 +324,44 @@ class ActionsMixin:
                     commands_map[name] = CommandInfo(name=name, description=desc)
 
         return sorted(commands_map.values(), key=lambda c: c.name)
+
+    def action_pin_file(self) -> None:
+        """Pin or unpin the file under the cursor."""
+        if isinstance(self.focused, Input):
+            return
+        view_host = self.query_one(ViewHost)
+        active_view = view_host.current_active_view()
+        if not active_view or not hasattr(active_view, "current_file"):
+            self.notify("No file under cursor", severity="warning", timeout=2)
+            return
+        f = active_view.current_file()
+        if f is None:
+            self.notify(
+                "No file under cursor (select a file, not a directory)",
+                severity="warning",
+                timeout=2,
+            )
+            return
+        display_path = (
+            self.engine.get_display_path(f) if self.engine is not None else f.relative_path
+        )
+        success, msg = self.pins.toggle(f, display_path)
+        if success:
+            self.notify(f"Pinned: {display_path}", timeout=2)
+        else:
+            if msg == "unpinned":
+                self.notify(f"Unpinned: {display_path}", timeout=2)
+            else:
+                self.notify(msg, severity="error", timeout=3)
+        self._refresh_selection_labels()
+
+    def action_show_pins(self) -> None:
+        """Show pinned files modal dialog."""
+        if isinstance(self.focused, Input):
+            return
+        from .screens import PinnedFilesModalScreen
+
+        self.push_screen(PinnedFilesModalScreen(self.pins, self.file_views))
 
     def action_toggle_preview_wrap(self) -> None:
         if isinstance(self.focused, Input):

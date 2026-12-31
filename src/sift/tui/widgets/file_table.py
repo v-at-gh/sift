@@ -19,10 +19,10 @@ from ..format import (
     file_marker,
     format_datetime,
     format_size,
-    styled_selection_row,
+    styled_pin_row,
 )
 from ..messages import FileToggleRequested
-from .base import SiftDataTableView
+from .base import SiftDataTableView, get_pin_marker
 
 logger = logging.getLogger("sift.tui")
 
@@ -90,11 +90,15 @@ class FileTableView(SiftDataTableView):
         to_show = visible[:MAX_TABLE_ROWS]
         self._hidden_count = len(visible) - len(to_show)
 
+        pins = getattr(self.app, "pins", None)
         for idx, f in enumerate(to_show):
             selection = engine.selection
             selected = selection.is_selected(f) if selection is not None else False
-            row_label = styled_selection_row(
+            pinned = pins.contains(f.identity) if pins is not None else False
+            pin_char = get_pin_marker(self, pinned)
+            row_label = styled_pin_row(
                 file_marker(selected),
+                pin_char,
                 engine.get_display_path(f),
                 "bold" if selected else "dim",
             )
@@ -130,6 +134,7 @@ class FileTableView(SiftDataTableView):
         return ("file", f) if f else (None, None)
 
     def refresh_markers(self, engine: SiftEngine) -> None:
+        pins = getattr(self.app, "pins", None)
         update_count = 0
         with (
             log_phase("table.refresh_markers.batch", logger, {"rows": len(self._row_to_file)}),
@@ -139,13 +144,16 @@ class FileTableView(SiftDataTableView):
                 for row_key, f in self._row_to_file.items():
                     selection = engine.selection
                     selected = selection.is_selected(f) if selection is not None else False
+                    pinned = pins.contains(f.identity) if pins is not None else False
+                    pin_char = get_pin_marker(self, pinned)
                     path_str = (
                         self._engine.get_display_path(f)
                         if self._engine is not None
                         else f.relative_path
                     )
-                    row = styled_selection_row(
+                    row = styled_pin_row(
                         file_marker(selected),
+                        pin_char,
                         path_str,
                         "bold" if selected else "dim",
                     )

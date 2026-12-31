@@ -2,11 +2,13 @@
 
 | [Русский](README.ru.md) |
 
-***WARNING: This application is currently under active development (Alpha release).
+***WARNING:
+This application is currently under active development (Alpha release).
 Features may change, and bugs may exist.
 Use with caution!***
 
-SIFT's Interactive File Trawler scans source trees, lets you select files, and writes them into a marked dump with optional content transformations.
+SIFT's Interactive File Trawler scans source trees, lets you select files,
+and writes them into a marked dump with optional content transformations.
 
 ## Installation
 
@@ -16,7 +18,11 @@ Use Python 3.11 or newer, as required by `pyproject.toml`.
 uv sync
 ```
 
-The `kotlin` extra installs `tree-sitter-kotlin` and enables `--remove-comments` for `.kt` and `.kts` files (`pyproject.toml`, `src/sift/core/transforms/kotlin.py`). Kotlin syntax errors encountered during comment removal are reported as per-file transform errors; if either parser dependency is missing, SIFT reports that the optional extra is required.
+The `kotlin` extra installs `tree-sitter-kotlin` and enables
+`--remove-comments` for `.kt` and `.kts` files (`pyproject.toml`,
+`src/sift/core/transforms/kotlin.py`). Kotlin syntax errors encountered during
+comment removal are reported as per-file transform errors; if either parser
+dependency is missing, SIFT reports that the optional extra is required.
 
 ```bash
 uv sync --extra kotlin
@@ -24,13 +30,18 @@ uv sync --extra kotlin
 
 ### Cache upgrade notice
 
-The cache schema is now version 2. If you are upgrading from a development build, remove the old database before using the new cache:
+The cache schema is now version 2. If you are upgrading from a development
+build, remove the old database before using the new cache:
 
 ```bash
 rm ~/.cache/sift/index.sqlite3
 ```
 
-An old schema can produce a `RuntimeError` with a schema version mismatch. `SiftEngine.scan` catches a cache initialization `RuntimeError` and scans without the cache, but deleting the old database avoids carrying a stale cache forward (`cache.py`, `engine_scan.py`). The path honors `XDG_CACHE_HOME` when it is set.
+An old schema can produce a `RuntimeError` with a schema version mismatch.
+`SiftEngine.scan` catches a cache initialization `RuntimeError` and scans
+without the cache, but deleting the old database avoids carrying a stale cache
+forward (`cache.py`, `engine_scan.py`). The path honors `XDG_CACHE_HOME` when
+it is set.
 
 ## Quick start
 
@@ -57,7 +68,8 @@ Restore a dump into a directory:
 sift-restore bundle.txt restored/
 ```
 
-The command writes each dump entry under `restored/` and reports the number of files written.
+The command writes each dump entry under `restored/` and reports the number of
+files written.
 
 ## Dump format
 
@@ -68,7 +80,11 @@ Each default entry has an opener, content, and closer:
 <content><<<END-SIFT>>>
 ```
 
-The default template inserts a newline after the opener and after the closer; a line break before the closer comes from the content. If file content contains the default opener for its path or the default closer, SIFT adds the same 8-hex-digit nonce to both markers. `make_markers` checks the resulting markers against the content (`src/sift/markers.py:22-50`).
+The default template inserts a newline after the opener and after the closer; a
+line break before the closer comes from the content. If file content contains
+the default opener for its path or the default closer, SIFT adds the same
+8-hex-digit nonce to both markers. `make_markers` checks the resulting markers
+against the content (`src/sift/markers.py:22-50`).
 
 ```text
 <<<SIFT:src/main.py>>>
@@ -81,13 +97,23 @@ print("the closer occurs in this content")
 <<<END-SIFT:1a2b3c4d>>>
 ```
 
-Use `--file-format` to customize each entry. Its fields are `{path}`, `{content}`, `{opener}`, `{closer}`, and `{end}`; see the CLI help below.
+Use `--file-format` to customize each entry. Its fields are `{path}`,
+`{content}`, `{opener}`, `{closer}`, and `{end}`; see the CLI help below.
 
 ## Configuration
 
-Configuration cascades from built-in defaults to the user file, nearest project file, environment variables, and CLI values. The user file is `~/.config/sift/siftrc.toml`; the project file is the nearest `.sift.toml`. `load_config` defines the first four levels, and CLI overrides are applied by the entry point (`src/sift/config.py:166-184`, `src/sift/config.py:187-212`). `XDG_CONFIG_HOME` changes the base directory for the user file.
+Configuration cascades from built-in defaults to the user file, nearest project
+file, environment variables, and CLI values. The user file is
+`~/.config/sift/siftrc.toml`; the project file is the nearest `.sift.toml`.
+`load_config` defines the first four levels, and CLI overrides are applied by
+the entry point (`src/sift/config.py:166-184`, `src/sift/config.py:187-212`).
+`XDG_CONFIG_HOME` changes the base directory for the user file.
 
-The example lists every field in the configuration dataclasses. Comments show the dataclass default from `ScanConfig`, `DumpConfig`, `CacheConfig`, `RestoreConfig`, and `KeysConfig` (`src/sift/config.py:13-68`). Because TOML has no `null`, fields whose defaults are `None` have concrete sample values here.
+The example lists every field in the configuration dataclasses. Comments show
+the dataclass default from `ScanConfig`, `DumpConfig`, `CacheConfig`,
+`RestoreConfig`, and `KeysConfig` (`src/sift/config.py:13-68`). Because TOML
+has no `null`, fields whose defaults are `None` have concrete sample values
+here.
 
 ```toml
 [scan]

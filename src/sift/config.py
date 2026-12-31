@@ -76,6 +76,8 @@ class KeysConfig:
     preview_wrap: str = "w"
     quit: str = "q"
     command_palette: str = "colon"
+    pin: str = "p"
+    show_pins: str = "P"
 
 
 @dataclass
