@@ -23,6 +23,7 @@ if TYPE_CHECKING:
 
     from ..engine import SiftEngine
     from ..pins import PinnedFiles
+    from .widgets import LogEntry
     from .widgets.base import FileView
 
 
@@ -32,6 +33,7 @@ class ActionsMixin:
         pins: PinnedFiles
         file_views: list[FileView]
         _human_sizes: bool
+        _log_messages: list[LogEntry]
         focused: Widget | None
 
         def query_one(self, *args: Any, **kwargs: Any) -> Any: ...
@@ -184,7 +186,9 @@ class ActionsMixin:
             return
         view_host = self.query_one(ViewHost)
         if isinstance(view_host, PanesViewHost):
-            self._focus_pane_by_index(4)
+            from .screens import LogModalScreen
+
+            self.push_screen(LogModalScreen(self._log_messages))
             return
         self._show_view_by_id("#log-view")
 

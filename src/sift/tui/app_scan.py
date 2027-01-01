@@ -2,17 +2,15 @@
 
 from __future__ import annotations
 
-from contextlib import suppress
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from textual import work
-from textual.css.query import NoMatches
 from textual.widgets import Input, Static
 
 from ..core import SourceFile
 from ..engine import ScanOptions, SiftEngine
-from .widgets import ActionsPane, ExtensionsPane, LogPane
+from .widgets import ActionsPane, ExtensionsPane
 from .widgets.base import validate_column_spec
 
 if TYPE_CHECKING:
@@ -42,6 +40,8 @@ class ScanMixin:
         def _invalidate_views(self) -> None: ...
 
         def _refresh_selection_labels(self) -> None: ...
+
+        def _log_message(self, message: str, level: str = "info") -> None: ...
 
         def _update_summary(self) -> None: ...
 
@@ -74,8 +74,7 @@ class ScanMixin:
     def _scan_failed(self, message: str) -> None:
         self.query_one("#title-bar", Static).update(f"Scan failed: {message}")
         self.query_one("#status", Static).update("Could not scan the source directories.")
-        with suppress(NoMatches):
-            self.query_one(LogPane).log_message(f"scan failed: {message}", level="error")
+        self._log_message(f"scan failed: {message}", level="error")
         self.notify(message, title="Scan error", severity="error", timeout=8)
 
     def _scan_finished(self, engine: SiftEngine) -> None:

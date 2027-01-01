@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 import logging
+import threading
 from collections.abc import Mapping
 from contextlib import suppress
+from datetime import datetime
 from pathlib import Path
 
 from textual import on
@@ -47,6 +49,7 @@ from .widgets import (
     FileTableView,
     FileTreeView,
     FileView,
+    LogEntry,
     LogErrorCountChanged,
     LogPane,
     PanesViewHost,
@@ -89,6 +92,8 @@ class SiftApp(ScanMixin, ActionsMixin, EventLogicMixin, DumpMixin, App[None]):
         self.file_views: list[FileView] = []
         self._human_sizes = False
         self._dirty_views: set[str] = set()
+        self._log_messages: list[LogEntry] = []
+        self._log_lock = threading.Lock()
 
         theme = self._config.ui.theme
         if theme in self.available_themes:
@@ -191,8 +196,16 @@ class SiftApp(ScanMixin, ActionsMixin, EventLogicMixin, DumpMixin, App[None]):
             self.query_one("#extensions-pane").add_class("-hidden")
         if self.size.width < 100:
             self.query_one(ActionsPane).set_hidden(True)
+        self._log_message("session started", level="info")
+
+    def _log_message(self, message: str, level: str = "info") -> None:
+        """Append entry to app log buffer and delegate to LogPane if mounted."""
+        ts = datetime.now().strftime("%H:%M:%S")
+        entry = LogEntry(level=level, message=message, timestamp=ts)
+        with self._log_lock:
+            self._log_messages.append(entry)
         with suppress(NoMatches):
-            self.query_one(LogPane).log_message("session started", level="info")
+            self.query_one(LogPane).log_message(message, level=level)
 
     # --- tab / input events ---
 

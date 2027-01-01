@@ -2,19 +2,16 @@
 
 from __future__ import annotations
 
-from contextlib import suppress
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from textual import work
-from textual.css.query import NoMatches
 from textual.widgets import Checkbox
 
 from ..core import SourceFile
 from ..engine import DumpOptions
 from .screens import OverwriteConfirmationScreen
 from .screens.dialogs import DumpModalScreen
-from .widgets import LogPane
 
 if TYPE_CHECKING:
     from ..config import SiftConfig
@@ -34,6 +31,8 @@ class DumpMixin:
         def push_screen(self, *args: Any, **kwargs: Any) -> Any: ...
 
         def query_one(self, *args: Any, **kwargs: Any) -> Any: ...
+
+        def _log_message(self, message: str, level: str = "info") -> None: ...
 
     def _build_dump(self) -> None:
         if self.engine is None:
@@ -103,10 +102,6 @@ class DumpMixin:
             self._write_dump(selected, output, opts)
         else:
             self.notify("Cancelled.", timeout=3)
-
-    def _log_message(self, message: str, level: str = "info") -> None:
-        with suppress(NoMatches):
-            self.query_one(LogPane).log_message(message, level=level)
 
     def _write_dump(self, selected, output, opts) -> None:
         self.notify(f"Writing {len(selected)} file(s)…", timeout=2)

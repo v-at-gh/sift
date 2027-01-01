@@ -11,7 +11,16 @@ from rich.text import Text
 from textual.message import Message
 from textual.widgets import RichLog
 
+from dataclasses import dataclass, field
+
 from ...cache import default_cache_path
+
+
+@dataclass(frozen=True)
+class LogEntry:
+    level: str
+    message: str
+    timestamp: str = field(default_factory=lambda: datetime.now().strftime("%H:%M:%S"))
 
 
 class LogErrorCountChanged(Message):

@@ -7,12 +7,13 @@ from pathlib import Path
 from typing import Any, ClassVar
 
 import tomlkit
+from rich.text import Text
 from textual import on
 from textual.app import ComposeResult
 from textual.binding import Binding
 from textual.containers import Horizontal, Vertical
 from textual.screen import ModalScreen
-from textual.widgets import Button, DataTable, Input, Label, OptionList, Static, TextArea
+from textual.widgets import Button, DataTable, Input, Label, OptionList, RichLog, Static, TextArea
 from textual.widgets.option_list import Option
 
 from ...config import (
@@ -24,6 +25,7 @@ from ...config import (
 )
 from ...engine import SiftEngine
 from ...pins import PinnedFiles
+from ..widgets import LogEntry
 from ..widgets.base import FileView
 
 
@@ -638,5 +640,95 @@ class PinnedFilesModalScreen(ModalScreen[None]):
         try:
             table = self.query_one("#pins-table", DataTable)
             table.action_cursor_up()
+        except Exception:  # noqa: BLE001, S110
+            pass
+
+
+class LogModalScreen(ModalScreen[None]):
+    """Modal screen displaying session log entries in panes mode."""
+
+    BINDINGS: ClassVar[list[Binding | tuple[str, str] | tuple[str, str, str]]] = [
+        Binding("escape", "close", "Close"),
+        Binding("down", "cursor_down", show=False),
+        Binding("up", "cursor_up", show=False),
+    ]
+
+    CSS = """
+    LogModalScreen {
+        align: center middle;
+        background: $background 65%;
+    }
+    #log-modal-dialog {
+        width: 90;
+        max-width: 95%;
+        height: 70%;
+        max-height: 30;
+        border: round $primary;
+        background: $surface;
+        padding: 1 2;
+    }
+    #log-modal-title {
+        height: auto;
+        text-style: bold;
+        margin-bottom: 1;
+    }
+    #log-modal-content {
+        height: 1fr;
+        border: solid $panel;
+        margin-bottom: 1;
+    }
+    #log-modal-empty {
+        height: 1fr;
+        content-align: center middle;
+        text-style: italic;
+        color: $text-muted;
+        margin-bottom: 1;
+    }
+    #log-modal-footer {
+        height: auto;
+        color: $text-muted;
+    }
+    """
+
+    def __init__(self, log_messages: list[LogEntry]) -> None:
+        super().__init__()
+        self.log_messages = list(log_messages)
+
+    def compose(self) -> ComposeResult:
+        with Vertical(id="log-modal-dialog"):
+            yield Label("Session Log", id="log-modal-title")
+            if not self.log_messages:
+                yield Static("No log messages.", id="log-modal-empty")
+            else:
+                rich_log = RichLog(id="log-modal-content", markup=False, wrap=True)
+                yield rich_log
+            yield Static("Press [b]Esc[/b] to close", id="log-modal-footer")
+
+    def on_mount(self) -> None:
+        if not self.log_messages:
+            return
+        try:
+            log_widget = self.query_one("#log-modal-content", RichLog)
+        except Exception:  # noqa: BLE001
+            return
+        for entry in self.log_messages:
+            style = {"info": "", "warn": "yellow", "error": "red bold"}.get(entry.level, "")
+            ts_str = f"[{entry.timestamp}] " if entry.timestamp else ""
+            log_widget.write(Text(f"{ts_str}{entry.message}", style=style))
+
+    def action_close(self) -> None:
+        self.dismiss(None)
+
+    def action_cursor_down(self) -> None:
+        try:
+            log_widget = self.query_one("#log-modal-content", RichLog)
+            log_widget.scroll_down(animate=False)
+        except Exception:  # noqa: BLE001, S110
+            pass
+
+    def action_cursor_up(self) -> None:
+        try:
+            log_widget = self.query_one("#log-modal-content", RichLog)
+            log_widget.scroll_up(animate=False)
         except Exception:  # noqa: BLE001, S110
             pass
