@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import logging
 from collections.abc import Iterable
+from contextlib import suppress
 from pathlib import Path
 from typing import ClassVar, cast
 
@@ -34,6 +35,8 @@ from ..messages import (
 from .base import SiftDataTableView, get_pin_marker
 
 logger = logging.getLogger("sift.tui")
+
+MAX_TREE_ROWS = 5000
 
 
 def _tree_sort_key(engine: SiftEngine, column: str):
@@ -86,6 +89,11 @@ class FileTreeView(SiftDataTableView):
         self._row_prefixes: dict[str, str] = {}
         self._row_sizes: dict[str, int] = {}
         self._index_of: dict[str, int] = {}
+        self._hidden_count: int = 0
+
+    @property
+    def hidden_count(self) -> int:
+        return self._hidden_count
 
     def _render_file_name(
         self,
@@ -206,6 +214,11 @@ class FileTreeView(SiftDataTableView):
                 )
 
             with log_phase("tree.rebuild.rows", logger, {"rows": len(rows)}):
+                total_rows = len(rows)
+                self._hidden_count = max(0, total_rows - MAX_TREE_ROWS)
+                if total_rows > MAX_TREE_ROWS:
+                    rows = rows[:MAX_TREE_ROWS]
+
                 self._row_keys.clear()
                 self._row_prefixes.clear()
                 self._row_sizes.clear()
@@ -367,6 +380,15 @@ class FileTreeView(SiftDataTableView):
                 "tree.expand_all.rebuild", logger, {"expanded_dirs": len(self._expanded)}
             ):
                 self.rebuild(self._engine)
+
+        with suppress(Exception):
+            if self._hidden_count > 0:
+                self.app.notify(
+                    f"Expanded all: showing {MAX_TREE_ROWS} rows ({self._hidden_count} hidden due to row cap)",
+                    timeout=4,
+                )
+            else:
+                self.app.notify(f"Expanded all: {self.row_count} rows", timeout=2)
 
     def expand_current(self) -> None:
         """Expand current directory if collapsed (l key)."""
