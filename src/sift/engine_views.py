@@ -24,6 +24,7 @@ class ViewMixin:
         view: ViewQuery | None
         selection: SelectionModel | None
         _visible_cache: list[SourceFile] | None
+        _files_by_dir: dict[Path, list[SourceFile]] | None
         _files_under_cache: dict[Path, list[SourceFile]] | None
         _dir_counts: dict[Path, tuple[int, int]] | None
         _dir_sizes: dict[Path, int] | None
@@ -43,6 +44,7 @@ class ViewMixin:
             {
                 "caches": [
                     "_visible_cache",
+                    "_files_by_dir",
                     "_files_under_cache",
                     "_dir_counts",
                     "_dir_sizes",
@@ -55,6 +57,7 @@ class ViewMixin:
             },
         ):
             self._visible_cache = None
+            self._files_by_dir = None
             self._files_under_cache = None
             self._dir_counts = None
             self._dir_sizes = None
@@ -73,53 +76,70 @@ class ViewMixin:
             self._visible_cache = visible
             fields["n_visible"] = len(visible)
 
-            files_under: dict[Path, list[SourceFile]] = {}
-            dirs_with_visible: set[Path] = set()
-            sizes: dict[Path, int] = {}
-            mtimes: dict[Path, int] = {}
-            ctimes: dict[Path, int] = {}
-            counts: dict[Path, list[int]] = {}
-
-            selection = cast("SelectionModel", self.selection)
-
             with log_phase("view_filter.rebuild_caches.hierarchy", logger):
+                files_by_dir: dict[Path, list[SourceFile]] = {}
+                dirs_set: set[Path] = set()
+
                 for source_file in visible:
-                    selected = 1 if selection.is_selected(source_file) else 0
-                    current = source_file.path.parent
+                    p = source_file.path.parent
+                    files_by_dir.setdefault(p, []).append(source_file)
+                    current = p
                     while True:
-                        files_under.setdefault(current, []).append(source_file)
-                        dirs_with_visible.add(current)
-                        sizes[current] = sizes.get(current, 0) + source_file.size
-                        mtimes[current] = max(mtimes.get(current, 0), source_file.mtime_ns)
-                        ctimes[current] = max(ctimes.get(current, 0), source_file.ctime_ns)
-
-                        entry = counts.setdefault(current, [0, 0])
-                        entry[0] += 1
-                        entry[1] += selected
-
+                        dirs_set.add(current)
                         if current == source_file.root or current.parent == current:
                             break
                         current = current.parent
 
-                self._files_under_cache = files_under
-                self._dirs_with_visible = dirs_with_visible
+                dir_children: dict[Path, set[Path]] = {}
+                for d in dirs_set:
+                    parent = d.parent
+                    if parent != d:
+                        dir_children.setdefault(parent, set()).add(d)
+
+                sorted_dirs = sorted(dirs_set, key=lambda pt: len(pt.parts), reverse=True)
+
+                sizes: dict[Path, int] = {}
+                mtimes: dict[Path, int] = {}
+                ctimes: dict[Path, int] = {}
+                counts: dict[Path, tuple[int, int]] = {}
+
+                selection = cast("SelectionModel", self.selection)
+
+                for d in sorted_dirs:
+                    own_files = files_by_dir.get(d, [])
+                    total_size = sum(f.size for f in own_files)
+                    max_mtime = max((f.mtime_ns for f in own_files), default=0)
+                    max_ctime = max((f.ctime_ns for f in own_files), default=0)
+                    tot_count = len(own_files)
+                    sel_count = sum(1 for f in own_files if selection.is_selected(f))
+
+                    for child in dir_children.get(d, ()):
+                        total_size += sizes.get(child, 0)
+                        max_mtime = max(max_mtime, mtimes.get(child, 0))
+                        max_ctime = max(max_ctime, ctimes.get(child, 0))
+                        c_tot, c_sel = counts.get(child, (0, 0))
+                        tot_count += c_tot
+                        sel_count += c_sel
+
+                    sizes[d] = total_size
+                    mtimes[d] = max_mtime
+                    ctimes[d] = max_ctime
+                    counts[d] = (tot_count, sel_count)
+
+                self._files_by_dir = files_by_dir
+                self._files_under_cache = None
+                self._dirs_with_visible = dirs_set
                 self._dir_sizes = sizes
                 self._dir_mtimes = mtimes
                 self._dir_ctimes = ctimes
-
-                dir_children: dict[Path, set[Path]] = {}
-                for directory in dirs_with_visible:
-                    if directory.parent != directory:
-                        dir_children.setdefault(directory.parent, set()).add(directory)
+                self._dir_counts = counts
                 self._dir_children = dir_children
 
             with log_phase("view_filter.rebuild_caches.counts", logger):
-                self._dir_counts = cast(
-                    dict[Path, tuple[int, int]],
-                    {directory: tuple(values) for directory, values in counts.items()},
-                )
+                pass
 
             with log_phase("view_filter.rebuild_caches.stats", logger):
+                selection = cast("SelectionModel", self.selection)
                 self._selection_stats = SelectionStats(
                     visible, selection, getattr(self, "_transform_support_cache", None)
                 )
@@ -132,26 +152,31 @@ class ViewMixin:
     def _rebuild_dir_counts(self) -> None:
         """Recompute visible per-directory (total, selected) counts."""
         start = time.perf_counter()
-        counts: dict[Path, list[int]] = {}
-        visible_files = self._visible_cache or ()
-        file_count = len(visible_files)
+        self.visible_files()
+        files_by_dir = cast(dict[Path, list[SourceFile]], self._files_by_dir)
+        dir_children = cast(dict[Path, set[Path]], self._dir_children)
+        dirs_set = cast(set[Path], self._dirs_with_visible)
+        sorted_dirs = sorted(dirs_set, key=lambda pt: len(pt.parts), reverse=True)
         selection = cast("SelectionModel", self.selection)
-        for source_file in visible_files:
-            selected = 1 if source_file.identity in selection.selected else 0
-            current = source_file.path.parent
-            while True:
-                entry = counts.setdefault(current, [0, 0])
-                entry[0] += 1
-                entry[1] += selected
-                if current == source_file.root or current.parent == current:
-                    break
-                current = current.parent
-        self._dir_counts = cast(
-            dict[Path, tuple[int, int]],
-            {directory: tuple(values) for directory, values in counts.items()},
-        )
+
+        counts_map: dict[Path, tuple[int, int]] = {}
+        for d in sorted_dirs:
+            own_files = files_by_dir.get(d, [])
+            tot_count = len(own_files)
+            sel_count = sum(1 for f in own_files if selection.is_selected(f))
+
+            for child in dir_children.get(d, ()):
+                c_tot, c_sel = counts_map.get(child, (0, 0))
+                tot_count += c_tot
+                sel_count += c_sel
+
+            counts_map[d] = (tot_count, sel_count)
+
+        self._dir_counts = counts_map
         duration = (time.perf_counter() - start) * 1000.0
-        logger.debug("_rebuild_dir_counts rebuilt for %d files in %.3f ms", file_count, duration)
+        logger.debug(
+            "_rebuild_dir_counts rebuilt for %d files in %.3f ms", len(self.files), duration
+        )
 
     def set_view_patterns(self, expr: str) -> None:
         view = cast("ViewQuery", self._require_scan("set_view_patterns").view)
@@ -170,7 +195,19 @@ class ViewMixin:
 
     def visible_files_under(self, directory: Path) -> list[SourceFile]:
         self.visible_files()
-        return cast(dict[Path, list[SourceFile]], self._files_under_cache).get(directory, [])
+        if self._files_under_cache is None:
+            self._files_under_cache = {}
+        if directory not in self._files_under_cache:
+            res: list[SourceFile] = []
+            stack = [directory]
+            files_by_dir = cast(dict[Path, list[SourceFile]], self._files_by_dir)
+            dir_children = cast(dict[Path, set[Path]], self._dir_children)
+            while stack:
+                curr = stack.pop()
+                res.extend(files_by_dir.get(curr, []))
+                stack.extend(dir_children.get(curr, ()))
+            self._files_under_cache[directory] = res
+        return self._files_under_cache[directory]
 
     def dir_counts(self, directory: Path) -> tuple[int, int]:
         if self._visible_cache is None:
@@ -202,11 +239,7 @@ class ViewMixin:
         """Return visible subdirectories and files directly under *directory*."""
         self.visible_files()
         dir_children = cast(dict[Path, set[Path]], self._dir_children)
-        files_under = cast(dict[Path, list[SourceFile]], self._files_under_cache)
+        files_by_dir = cast(dict[Path, list[SourceFile]], self._files_by_dir)
         subdirs = sorted(dir_children.get(directory, set()))
-        files = [
-            source_file
-            for source_file in files_under.get(directory, [])
-            if source_file.path.parent == directory
-        ]
+        files = files_by_dir.get(directory, [])
         return subdirs, files

@@ -69,6 +69,7 @@ class SiftEngine(ScanMixin, ViewMixin, SelectionMixin, OutputMixin):
         self.view: ViewQuery | None = None
         self.selection: SelectionModel | None = None
         self._visible_cache: list[SourceFile] | None = None
+        self._files_by_dir: dict[Path, list[SourceFile]] | None = None
         self._files_under_cache: dict[Path, list[SourceFile]] | None = None
         self._dir_counts: dict[Path, tuple[int, int]] | None = None
         self._dir_sizes: dict[Path, int] | None = None
