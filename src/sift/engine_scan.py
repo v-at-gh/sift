@@ -2,16 +2,19 @@
 
 from __future__ import annotations
 
+import logging
+import sqlite3
+from pathlib import Path
 from typing import TYPE_CHECKING
 
-from .cache import Cache
+from .cache import Cache, default_cache_path
 from .core import SourceFile, collect_files
 from .filters import SelectionModel, ViewQuery
 
 if TYPE_CHECKING:
-    from pathlib import Path
-
     from .engine import ScanOptions
+
+logger = logging.getLogger("sift")
 
 
 class ScanMixin:
@@ -26,11 +29,43 @@ class ScanMixin:
     def scan(self, options: ScanOptions) -> list[SourceFile]:
         cache = None
         if self.use_cache:
+            logger.debug("cache enabled, path=%s", self.cache_path)
             try:
                 cache = Cache(self.cache_path)
                 cache.begin_scan()
-            except (OSError, RuntimeError):
+                logger.debug("cache loaded: %s", cache.path)
+            except RuntimeError as e:
+                if "schema version" in str(e).lower():
+                    target_path = (
+                        Path(self.cache_path)
+                        if self.cache_path is not None
+                        else default_cache_path()
+                    )
+                    logger.warning(
+                        "Cache schema mismatch (%s); deleting and rebuilding: %s",
+                        e,
+                        target_path,
+                    )
+                    try:
+                        target_path.unlink(missing_ok=True)
+                        cache = Cache(self.cache_path)
+                        cache.begin_scan()
+                        logger.info("Cache rebuilt: %s", cache.path)
+                    except (OSError, sqlite3.Error, RuntimeError) as e2:
+                        logger.warning("Cache rebuild failed: %s", e2)
+                        cache = None
+                else:
+                    logger.warning("Cache init failed (runtime): %s", e)
+                    cache = None
+            except OSError as e:
+                logger.warning("Cache unavailable (filesystem): %s", e)
                 cache = None
+            except sqlite3.Error as e:
+                logger.warning("Cache init failed (database): %s", e)
+                cache = None
+        else:
+            logger.info("cache disabled (config)")
+
         try:
             self.files = collect_files(
                 self.roots,

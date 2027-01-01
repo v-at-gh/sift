@@ -130,3 +130,28 @@ def test_compute_checksum_known_value(tmp_path: Path) -> None:
     assert compute_checksum(path) == (
         "2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824"
     )
+
+
+def test_schema_mismatch_auto_rebuilds_and_logs(
+    isolated_home: Path,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    import logging
+    from sift.engine import ScanOptions, SiftEngine
+
+    cache_path = default_cache_path()
+    cache_path.parent.mkdir(parents=True, exist_ok=True)
+    conn = sqlite3.connect(str(cache_path))
+    conn.execute("CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL)")
+    conn.execute("INSERT INTO meta VALUES('schema_version', '1')")
+    conn.commit()
+    conn.close()
+
+    engine = SiftEngine([isolated_home], cache_path=cache_path, use_cache=True)
+    with caplog.at_level(logging.WARNING):
+        engine.scan(ScanOptions())
+
+    assert any("schema mismatch" in record.message.lower() for record in caplog.records)
+    with Cache(cache_path) as c:
+        row = c._conn.execute("SELECT value FROM meta WHERE key='schema_version'").fetchone()
+        assert int(row["value"]) == 2
