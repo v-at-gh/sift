@@ -29,7 +29,10 @@ class ScanMixin:
     def scan(self, options: ScanOptions) -> list[SourceFile]:
         cache = None
         if self.use_cache:
-            logger.debug("cache enabled, path=%s", self.cache_path)
+            resolved_cache_path = (
+                Path(self.cache_path) if self.cache_path is not None else default_cache_path()
+            )
+            logger.debug("cache enabled, path=%s", resolved_cache_path)
             try:
                 cache = Cache(self.cache_path)
                 cache.begin_scan()

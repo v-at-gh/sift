@@ -242,15 +242,14 @@ class SiftApp(ScanMixin, ActionsMixin, EventLogicMixin, DumpMixin, App[None]):
 
     def on_current_file_changed(self, msg: CurrentFileChanged) -> None:
         f = msg.source_file
-        rel_path = (
-            self.engine.get_display_path(f)
-            if self.engine is not None and f is not None
-            else (f.relative_path if f is not None else "")
-        )
-        size = f.size if f is not None else 0
-        with log_phase(
-            "current_file_changed", logger, {"path": rel_path, "size": size}, level=TRACE
-        ):
+        if f is not None:
+            rel_path = (
+                self.engine.get_display_path(f) if self.engine is not None else f.relative_path
+            )
+            extra = {"path": rel_path, "size": f.size}
+        else:
+            extra = {"source_file": None}
+        with log_phase("current_file_changed", logger, extra, level=TRACE):
             if msg.source_file is not None:
                 with suppress(NoMatches):
                     self.query_one(PreviewPane).load(msg.source_file)

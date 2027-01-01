@@ -7,6 +7,8 @@ from pathlib import Path
 
 import pathspec
 
+from ..logging_utils import trace
+
 logger = logging.getLogger("sift.core")
 
 
@@ -21,7 +23,10 @@ class GitIgnoreFilter:
         self.root = root.resolve()
         self._specs: dict[Path, pathspec.PathSpec] = {}
         self._missing: set[Path] = set()
+        self._loaded_count = 0
         self._load_gitignore(self.root)
+        if self._loaded_count > 0:
+            logger.debug("Loaded %d .gitignore files for root %s", self._loaded_count, self.root)
 
     def _load_gitignore(self, dir_path: Path) -> None:
         if dir_path in self._missing or dir_path in self._specs:
@@ -31,9 +36,10 @@ class GitIgnoreFilter:
             try:
                 lines = gi_path.read_text(encoding="utf-8").splitlines()
                 self._specs[dir_path] = pathspec.PathSpec.from_lines("gitignore", lines)
-                logger.debug("Loaded .gitignore at %s", gi_path)
+                self._loaded_count += 1
+                trace(logger, "Loaded .gitignore at %s", gi_path)
             except Exception as exc:  # noqa: BLE001
-                logger.debug("Failed to load .gitignore at %s: %s", gi_path, exc)
+                trace(logger, "Failed to load .gitignore at %s: %s", gi_path, exc)
                 self._missing.add(dir_path)
         else:
             self._missing.add(dir_path)
