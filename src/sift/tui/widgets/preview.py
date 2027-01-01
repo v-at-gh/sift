@@ -9,6 +9,7 @@ from textual.widgets import TextArea
 from ...core import SourceFile, is_binary
 from ...logging_utils import TRACE, log_phase, trace
 from ..format import MAX_PREVIEW_SIZE, format_size
+from ..syntax import language_for_extension
 
 logger = logging.getLogger("sift.tui")
 
@@ -47,6 +48,7 @@ class PreviewPane(TextArea):
     def _apply(self) -> None:
         f = self._target
         if f is None:
+            self.language = None
             self.load_text("")
             return
 
@@ -57,6 +59,7 @@ class PreviewPane(TextArea):
             with log_phase("preview.is_binary", logger, {"path": rel}, level=TRACE):
                 is_bin = is_binary(f.path)
             if is_bin:
+                self.language = None
                 outcome = "skipped-binary"
                 self.load_text(f"[Binary file: {format_size(f.size, False).strip()}]")
                 trace(logger, "preview.load outcome=%s path=%s size=%s", outcome, rel, f.size)
@@ -67,6 +70,7 @@ class PreviewPane(TextArea):
             ):
                 too_large = f.size > MAX_PREVIEW_SIZE
             if too_large:
+                self.language = None
                 outcome = "skipped-size"
                 self.load_text(
                     f"[Preview disabled: file is {format_size(f.size, False).strip()}, "
@@ -77,16 +81,40 @@ class PreviewPane(TextArea):
 
             with log_phase("preview.read_text", logger, {"path": rel, "size": f.size}, level=TRACE):
                 text = f.path.read_text(encoding="utf-8", errors="replace")
+            self._update_language(f)
             self.load_text(text)
             trace(logger, "preview.load outcome=%s path=%s size=%s", outcome, rel, f.size)
         except OSError as exc:
+            self.language = None
             outcome = "error"
             self.load_text(f"[Cannot read {f.path}: {exc}]")
             trace(logger, "preview.load outcome=%s path=%s size=%s", outcome, rel, f.size)
         except Exception:
+            self.language = None
             outcome = "error"
             trace(logger, "preview.load outcome=%s path=%s size=%s", outcome, rel, f.size)
             raise
+
+    def _update_language(self, f: SourceFile | None) -> None:
+        if f is None:
+            self.language = None
+            return
+        syntax_enabled = True
+        try:
+            cfg = self.app._config  # type: ignore
+            syntax_enabled = bool(getattr(cfg.ui, "syntax_highlight", True))
+        except Exception:  # noqa: BLE001
+            syntax_enabled = True
+
+        if not syntax_enabled:
+            self.language = None
+            return
+
+        lang = language_for_extension(f.extension or f.path.suffix)
+        try:
+            self.language = lang
+        except Exception:  # noqa: BLE001
+            self.language = None
 
     def toggle_soft_wrap(self) -> None:
         """Flip line wrapping on/off. State persists across ``load()`` calls."""

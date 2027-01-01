@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from contextlib import suppress
 from typing import TYPE_CHECKING, Any
 
 from textual.css.query import NoMatches
@@ -21,6 +22,7 @@ from .widgets import (
 if TYPE_CHECKING:
     from textual.widget import Widget
 
+    from ..config import SiftConfig
     from ..engine import SiftEngine
     from ..pins import PinnedFiles
     from .widgets import LogEntry
@@ -29,6 +31,7 @@ if TYPE_CHECKING:
 
 class ActionsMixin:
     if TYPE_CHECKING:
+        _config: SiftConfig
         engine: SiftEngine | None
         pins: PinnedFiles
         file_views: list[FileView]
@@ -366,6 +369,17 @@ class ActionsMixin:
         from .screens import PinnedFilesModalScreen
 
         self.push_screen(PinnedFilesModalScreen(self.pins, self.file_views))
+
+    def action_toggle_highlight(self) -> None:
+        """Toggle preview syntax highlighting on/off."""
+        if isinstance(self.focused, Input):
+            return
+        self._config.ui.syntax_highlight = not self._config.ui.syntax_highlight
+        state_str = "on" if self._config.ui.syntax_highlight else "off"
+        self.notify(f"Syntax highlighting: {state_str}", timeout=2)
+        with suppress(NoMatches):
+            preview = self.query_one(PreviewPane)
+            preview._update_language(preview.target)
 
     def action_toggle_preview_wrap(self) -> None:
         if isinstance(self.focused, Input):

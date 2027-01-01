@@ -89,6 +89,7 @@ class ViewConfig:
 class UiConfig:
     theme: str = "textual-dark"
     pin_marker: str | None = None
+    syntax_highlight: bool = True
 
 
 @dataclass
@@ -228,6 +229,8 @@ def _merge(into: SiftConfig, data: dict[str, Any]) -> None:
                 )
             else:
                 into.ui.pin_marker = pm
+        if "syntax_highlight" in u:
+            into.ui.syntax_highlight = bool(u["syntax_highlight"])
     if "layout" in data:
         layout_data = data["layout"]
         if isinstance(layout_data, dict):
