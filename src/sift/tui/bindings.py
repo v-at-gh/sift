@@ -29,6 +29,7 @@ def build_bindings(keys: KeysConfig) -> list[Binding]:
         Binding(keys.tree_left, "tree_left", show=False),
         Binding(keys.tree_right, "tree_right", show=False),
         Binding(keys.tree_collapse_all, "tree_collapse_all", show=False),
+        Binding(keys.tree_expand_all, "tree_expand_all", show=False),
         Binding(keys.preview_wrap, "toggle_preview_wrap", show=False),
         Binding(keys.show_preview, "show_preview", show=False),
         Binding(keys.show_log, "show_log", show=False),

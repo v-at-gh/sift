@@ -335,12 +335,33 @@ class FileTreeView(SiftDataTableView):
         """Collapse every expanded directory; cursor goes to the first root."""
         if self._engine is None or not self._engine.roots:
             return
-        with log_phase("tree.collapse_to_root", logger):
+        with log_phase("tree.collapse_all", logger, {"expanded_before": len(self._expanded)}):
             self._expanded.clear()
             self.rebuild(
                 self._engine,
                 cursor_target_key=f"dir:{self._engine.roots[0]}",
             )
+
+    def expand_all(self) -> None:
+        """Expand every visible directory recursively."""
+        if self._engine is None:
+            return
+        with log_phase("tree.expand_all", logger):
+            with log_phase("tree.expand_all.collect_dirs", logger):
+                dirs: list[Path] = []
+                stack = list(self._engine.roots)
+                while stack:
+                    d = stack.pop()
+                    subdirs, _ = self._engine.children_of(d)
+                    for sd in subdirs:
+                        dirs.append(sd)
+                        stack.append(sd)
+                logger.debug("tree.expand_all.collect_dirs: %d dirs", len(dirs))
+            self._expanded.update(dirs)
+            with log_phase(
+                "tree.expand_all.rebuild", logger, {"expanded_dirs": len(self._expanded)}
+            ):
+                self.rebuild(self._engine)
 
     def expand_current(self) -> None:
         """Expand current directory if collapsed (l key)."""

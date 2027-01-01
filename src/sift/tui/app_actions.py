@@ -231,6 +231,13 @@ class ActionsMixin:
             return
         self.query_one("#file-tree", FileTreeView).collapse_to_root()
 
+    def action_tree_expand_all(self) -> None:
+        if isinstance(self.focused, Input) or not self.focused or self.focused.id != "file-tree":
+            return
+        tree = self.query_one("#file-tree", FileTreeView)
+        tree.expand_all()
+        self.notify(f"Expanded all ({len(tree._expanded)} directories)", timeout=2)
+
     def action_focus_view_filter(self) -> None:
         if not isinstance(self.focused, Input):
             self.query_one("#view-filter", Input).focus()

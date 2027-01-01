@@ -73,6 +73,7 @@ class KeysConfig:
     tree_left: str = "h"
     tree_right: str = "l"
     tree_collapse_all: str = "H"
+    tree_expand_all: str = "L"
     preview_wrap: str = "w"
     quit: str = "q"
     command_palette: str = "colon"

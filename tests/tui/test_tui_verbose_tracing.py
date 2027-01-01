@@ -52,3 +52,36 @@ async def test_tree_rebuild_and_expand_phases(
         assert any("PHASE BEGIN 'tree.rebuild'" in m for m in msgs)
         assert any("tree.rebuild.walk" in m for m in msgs)
         assert any("tree.rebuild.dir_queries" in m for m in msgs)
+
+
+async def test_expand_all_and_collapse_all_phases(
+    sample_tree: Path, isolated_home: Path, trace_collector: TraceListHandler
+) -> None:
+    app = SiftApp([sample_tree])
+    async with app.run_test(size=(120, 40)) as pilot:
+        for _ in range(20):
+            await pilot.pause(0.05)
+
+        # Focus tree view (press 1)
+        await pilot.press("1")
+        await pilot.pause()
+
+        trace_collector.records.clear()
+
+        # Press L for expand_all
+        await pilot.press("L")
+        await pilot.pause()
+
+        msgs = [r.getMessage() for r in trace_collector.records]
+        assert any("PHASE BEGIN 'tree.expand_all'" in m for m in msgs)
+        assert any("tree.expand_all.collect_dirs" in m for m in msgs)
+        assert any("tree.expand_all.rebuild" in m for m in msgs)
+
+        trace_collector.records.clear()
+
+        # Press H for collapse_all
+        await pilot.press("H")
+        await pilot.pause()
+
+        msgs2 = [r.getMessage() for r in trace_collector.records]
+        assert any("PHASE BEGIN 'tree.collapse_all'" in m for m in msgs2)
