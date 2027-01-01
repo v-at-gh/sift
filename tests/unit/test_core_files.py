@@ -54,3 +54,17 @@ def test_display_path_integration(tmp_path: Path) -> None:
     assert display_path(sf1, root_prefixes=prefixes) == "alpha/README.md"
     assert display_path(sf2, root_prefixes=prefixes) == "beta/README.md"
     assert display_path(sf1, absolute_paths=True, root_prefixes=prefixes) == str(f1_path)
+
+
+def test_source_file_ancestors_lazy(tmp_path: Path) -> None:
+    sub = tmp_path / "a" / "b" / "c"
+    sub.mkdir(parents=True)
+    f_path = sub / "file.txt"
+    f_path.write_text("hello", encoding="utf-8")
+
+    sf = SourceFile(path=f_path, root=tmp_path, relative_path="a/b/c/file.txt")
+    assert sf._ancestors is None
+
+    ancs = sf.ancestors
+    assert ancs == (sub, tmp_path / "a" / "b", tmp_path / "a", tmp_path)
+    assert sf._ancestors == ancs
