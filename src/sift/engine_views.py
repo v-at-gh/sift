@@ -73,14 +73,18 @@ class ViewMixin:
             self._visible_cache = visible
             fields["n_visible"] = len(visible)
 
-            with log_phase("view_filter.rebuild_caches.hierarchy", logger):
-                files_under: dict[Path, list[SourceFile]] = {}
-                dirs_with_visible: set[Path] = set()
-                sizes: dict[Path, int] = {}
-                mtimes: dict[Path, int] = {}
-                ctimes: dict[Path, int] = {}
+            files_under: dict[Path, list[SourceFile]] = {}
+            dirs_with_visible: set[Path] = set()
+            sizes: dict[Path, int] = {}
+            mtimes: dict[Path, int] = {}
+            ctimes: dict[Path, int] = {}
+            counts: dict[Path, list[int]] = {}
 
+            selection = cast("SelectionModel", self.selection)
+
+            with log_phase("view_filter.rebuild_caches.hierarchy", logger):
                 for source_file in visible:
+                    selected = 1 if selection.is_selected(source_file) else 0
                     current = source_file.path.parent
                     while True:
                         files_under.setdefault(current, []).append(source_file)
@@ -88,6 +92,11 @@ class ViewMixin:
                         sizes[current] = sizes.get(current, 0) + source_file.size
                         mtimes[current] = max(mtimes.get(current, 0), source_file.mtime_ns)
                         ctimes[current] = max(ctimes.get(current, 0), source_file.ctime_ns)
+
+                        entry = counts.setdefault(current, [0, 0])
+                        entry[0] += 1
+                        entry[1] += selected
+
                         if current == source_file.root or current.parent == current:
                             break
                         current = current.parent
@@ -104,14 +113,16 @@ class ViewMixin:
                         dir_children.setdefault(directory.parent, set()).add(directory)
                 self._dir_children = dir_children
 
+            with log_phase("view_filter.rebuild_caches.counts", logger):
+                self._dir_counts = cast(
+                    dict[Path, tuple[int, int]],
+                    {directory: tuple(values) for directory, values in counts.items()},
+                )
+
             with log_phase("view_filter.rebuild_caches.stats", logger):
-                selection = cast("SelectionModel", self.selection)
                 self._selection_stats = SelectionStats(
                     visible, selection, getattr(self, "_transform_support_cache", None)
                 )
-
-            with log_phase("view_filter.rebuild_caches.counts", logger):
-                self._rebuild_dir_counts()
 
     def selection_stats(self) -> SelectionStats:
         if getattr(self, "_selection_stats", None) is None:
