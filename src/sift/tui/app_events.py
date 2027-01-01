@@ -5,6 +5,7 @@ from __future__ import annotations
 import logging
 from typing import TYPE_CHECKING, Any
 
+from textual.css.query import NoMatches
 from textual.timer import Timer
 from textual.widgets import Input, Label, Static
 
@@ -188,7 +189,10 @@ class EventLogicMixin:
     def _commit_match_count(self) -> None:
         if self.engine is None:
             return
-        expr = self.query_one("#selection-filter", Input).value
+        try:
+            expr = self.query_one("#selection-filter", Input).value
+        except NoMatches:
+            expr = ""
         self._selection_filter_pending = None
         expr_for_log = expr if len(expr) <= 80 else f"{expr[:77]}..."
         trace(logger, "selection_count.debounce.fired expr=%r", expr_for_log)
@@ -209,7 +213,10 @@ class EventLogicMixin:
             if hasattr(self.engine, "selection_stats")
             else len(self.engine.selected_files())
         )
-        expr = self.query_one("#selection-filter", Input).value
+        try:
+            expr = self.query_one("#selection-filter", Input).value
+        except NoMatches:
+            expr = ""
         matches = self.engine.count_selection_matches(expr) if expr else "—"
         visible_label = f"{v}"
         if v > MAX_TABLE_ROWS:
