@@ -84,12 +84,8 @@ class ViewMixin:
                     for source_file in visible:
                         p = source_file.path.parent
                         files_by_dir.setdefault(p, []).append(source_file)
-                        current = p
-                        while True:
-                            dirs_set.add(current)
-                            if current == source_file.root or current.parent == current:
-                                break
-                            current = current.parent
+                        for anc in source_file.ancestors:
+                            dirs_set.add(anc)
 
                 with log_phase("view_filter.rebuild_caches.hierarchy.dir_children", logger):
                     dir_children: dict[Path, set[Path]] = {}
