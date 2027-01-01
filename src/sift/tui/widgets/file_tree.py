@@ -348,16 +348,21 @@ class FileTreeView(SiftDataTableView):
             return
         with log_phase("tree.expand_all", logger):
             with log_phase("tree.expand_all.collect_dirs", logger):
-                dirs: list[Path] = []
-                stack = list(self._engine.roots)
-                while stack:
-                    d = stack.pop()
-                    subdirs, _ = self._engine.children_of(d)
-                    for sd in subdirs:
-                        dirs.append(sd)
-                        stack.append(sd)
+                dirs_visible = getattr(self._engine, "_dirs_with_visible", None)
+                if dirs_visible is not None:
+                    dirs = list(dirs_visible)
+                else:
+                    dirs = []
+                    stack = list(self._engine.roots)
+                    while stack:
+                        d = stack.pop()
+                        subdirs, _ = self._engine.children_of(d)
+                        for sd in subdirs:
+                            dirs.append(sd)
+                            stack.append(sd)
                 logger.debug("tree.expand_all.collect_dirs: %d dirs", len(dirs))
             self._expanded.update(dirs)
+            self._expanded.update(self._engine.roots)
             with log_phase(
                 "tree.expand_all.rebuild", logger, {"expanded_dirs": len(self._expanded)}
             ):
