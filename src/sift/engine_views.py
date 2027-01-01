@@ -77,54 +77,64 @@ class ViewMixin:
             fields["n_visible"] = len(visible)
 
             with log_phase("view_filter.rebuild_caches.hierarchy", logger):
-                files_by_dir: dict[Path, list[SourceFile]] = {}
-                dirs_set: set[Path] = set()
+                with log_phase("view_filter.rebuild_caches.hierarchy.files_by_dir", logger):
+                    files_by_dir: dict[Path, list[SourceFile]] = {}
+                    dirs_set: set[Path] = set()
 
-                for source_file in visible:
-                    p = source_file.path.parent
-                    files_by_dir.setdefault(p, []).append(source_file)
-                    current = p
-                    while True:
-                        dirs_set.add(current)
-                        if current == source_file.root or current.parent == current:
-                            break
-                        current = current.parent
+                    for source_file in visible:
+                        p = source_file.path.parent
+                        files_by_dir.setdefault(p, []).append(source_file)
+                        current = p
+                        while True:
+                            dirs_set.add(current)
+                            if current == source_file.root or current.parent == current:
+                                break
+                            current = current.parent
 
-                dir_children: dict[Path, set[Path]] = {}
-                for d in dirs_set:
-                    parent = d.parent
-                    if parent != d:
-                        dir_children.setdefault(parent, set()).add(d)
+                with log_phase("view_filter.rebuild_caches.hierarchy.dir_children", logger):
+                    dir_children: dict[Path, set[Path]] = {}
+                    for d in dirs_set:
+                        parent = d.parent
+                        if parent != d:
+                            dir_children.setdefault(parent, set()).add(d)
 
-                sorted_dirs = sorted(dirs_set, key=lambda pt: len(pt.parts), reverse=True)
+                with log_phase(
+                    "view_filter.rebuild_caches.hierarchy.sort", logger, {"dirs": len(dirs_set)}
+                ):
+                    sorted_dirs = sorted(dirs_set, key=lambda pt: len(pt.parts), reverse=True)
 
-                sizes: dict[Path, int] = {}
-                mtimes: dict[Path, int] = {}
-                ctimes: dict[Path, int] = {}
-                counts: dict[Path, tuple[int, int]] = {}
+                with log_phase(
+                    "view_filter.rebuild_caches.hierarchy.aggregate",
+                    logger,
+                    {"dirs": len(sorted_dirs)},
+                ):
+                    sizes: dict[Path, int] = {}
+                    mtimes: dict[Path, int] = {}
+                    ctimes: dict[Path, int] = {}
+                    counts: dict[Path, tuple[int, int]] = {}
 
-                selection = cast("SelectionModel", self.selection)
+                    selection = cast("SelectionModel", self.selection)
 
-                for d in sorted_dirs:
-                    own_files = files_by_dir.get(d, [])
-                    total_size = sum(f.size for f in own_files)
-                    max_mtime = max((f.mtime_ns for f in own_files), default=0)
-                    max_ctime = max((f.ctime_ns for f in own_files), default=0)
-                    tot_count = len(own_files)
-                    sel_count = sum(1 for f in own_files if selection.is_selected(f))
+                    for d in sorted_dirs:
+                        own_files = files_by_dir.get(d, [])
+                        total_size = sum(f.size for f in own_files)
+                        max_mtime = max((f.mtime_ns for f in own_files), default=0)
+                        max_ctime = max((f.ctime_ns for f in own_files), default=0)
+                        tot_count = len(own_files)
+                        sel_count = sum(1 for f in own_files if selection.is_selected(f))
 
-                    for child in dir_children.get(d, ()):
-                        total_size += sizes.get(child, 0)
-                        max_mtime = max(max_mtime, mtimes.get(child, 0))
-                        max_ctime = max(max_ctime, ctimes.get(child, 0))
-                        c_tot, c_sel = counts.get(child, (0, 0))
-                        tot_count += c_tot
-                        sel_count += c_sel
+                        for child in dir_children.get(d, ()):
+                            total_size += sizes.get(child, 0)
+                            max_mtime = max(max_mtime, mtimes.get(child, 0))
+                            max_ctime = max(max_ctime, ctimes.get(child, 0))
+                            c_tot, c_sel = counts.get(child, (0, 0))
+                            tot_count += c_tot
+                            sel_count += c_sel
 
-                    sizes[d] = total_size
-                    mtimes[d] = max_mtime
-                    ctimes[d] = max_ctime
-                    counts[d] = (tot_count, sel_count)
+                        sizes[d] = total_size
+                        mtimes[d] = max_mtime
+                        ctimes[d] = max_ctime
+                        counts[d] = (tot_count, sel_count)
 
                 self._files_by_dir = files_by_dir
                 self._files_under_cache = None
