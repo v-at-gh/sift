@@ -3,6 +3,8 @@ from __future__ import annotations
 import pickle
 from pathlib import Path
 
+import pytest
+
 from sift.engine import DumpOptions, ScanOptions, SiftEngine, TransformSupport
 
 
@@ -118,3 +120,12 @@ def test_transform_support_mixed_selection(
     assert support["remove_comments"].count >= 3  # a.py, b.py, sub/c.py, ignored/d.py
     # .py unsafe, .json safe, .txt safe → n_strip = 2 (json + notes.txt)
     assert support["strip_leading_whitespace"].count == 2
+
+
+def test_scan_cancellation_raises_interrupted(
+    sample_tree: Path,
+    isolated_home: Path,
+) -> None:
+    engine = SiftEngine([sample_tree], use_cache=True)
+    with pytest.raises(InterruptedError):
+        engine.scan(ScanOptions(cancel_check=lambda: True))

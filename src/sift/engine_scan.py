@@ -77,10 +77,14 @@ class ScanMixin:
                 exclude_dir_patterns=options.exclude_dir_patterns,
                 cache=cache,
                 respect_gitignore=options.respect_gitignore,
+                cancel_check=options.cancel_check,
             )
             if cache is not None:
                 cache.prune()
                 cache.commit()
+        except InterruptedError:
+            logger.info("Scan cancelled by user; cache commit skipped.")
+            raise
         finally:
             if cache is not None:
                 cache.close()

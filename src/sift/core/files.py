@@ -5,7 +5,7 @@ from __future__ import annotations
 import fnmatch
 import os
 import stat as _stat
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -122,6 +122,7 @@ def collect_files(
     exclude_dir_patterns: list[str] | None = None,
     cache: Cache | None = None,
     respect_gitignore: bool = True,
+    cancel_check: Callable[[], bool] | None = None,
 ) -> list[SourceFile]:
     if not include_patterns:
         include_patterns = ["*"]
@@ -141,6 +142,8 @@ def collect_files(
     }
 
     def walk(root: Path, directory: Path) -> None:
+        if cancel_check is not None and cancel_check():
+            raise InterruptedError("scan cancelled")
         try:
             with os.scandir(directory) as iterator:
                 entries = list(iterator)

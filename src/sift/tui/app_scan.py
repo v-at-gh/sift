@@ -56,6 +56,14 @@ class ScanMixin:
         use_cache,
         respect_gitignore=True,
     ):
+        def _is_cancelled() -> bool:
+            try:
+                from textual.worker import get_current_worker
+
+                return get_current_worker().is_cancelled
+            except (ImportError, RuntimeError):
+                return False
+
         try:
             engine = SiftEngine(roots, cache_path=cache_path, use_cache=use_cache)
             engine.scan(
@@ -64,9 +72,13 @@ class ScanMixin:
                     exclude,
                     exclude_dirs,
                     respect_gitignore=respect_gitignore,
+                    cancel_check=_is_cancelled,
                 )
             )
-        except (OSError, ValueError) as exc:
+        except (OSError, ValueError, InterruptedError) as exc:
+            if isinstance(exc, InterruptedError):
+                self._log_message("scan cancelled", level="info")
+                return
             self.call_from_thread(self._scan_failed, str(exc))
             return
         self.call_from_thread(self._scan_finished, engine)

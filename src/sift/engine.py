@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -22,6 +22,7 @@ class ScanOptions:
     exclude_patterns: list[str] = field(default_factory=list)
     exclude_dir_patterns: list[str] = field(default_factory=list)
     respect_gitignore: bool = True
+    cancel_check: Callable[[], bool] | None = field(default=None, repr=False)
 
 
 @dataclass
