@@ -38,6 +38,15 @@ class FlushingRotatingFileHandler(RotatingFileHandler):
             self.flush()
 
 
+class FlushingFileHandler(logging.FileHandler):
+    """File handler that flushes after every emit."""
+
+    def emit(self, record: logging.LogRecord) -> None:
+        super().emit(record)
+        with suppress(Exception):
+            self.flush()
+
+
 _logging_initialized = False
 
 
@@ -65,6 +74,7 @@ def parse_debug_level(value: str | None) -> int | None:
 
 def setup_debug_logging(
     level_or_arg: int | str | None = None,
+    log_path_arg: str | Path | None = None,
 ) -> Path | None:
     """Configure file-based debug logging if enabled via CLI flag or SIFT_DEBUG env var.
 
@@ -86,7 +96,7 @@ def setup_debug_logging(
 
     if level is None:
         for h in list(logger.handlers):
-            if isinstance(h, FlushingRotatingFileHandler):
+            if isinstance(h, (FlushingRotatingFileHandler, FlushingFileHandler)):
                 logger.removeHandler(h)
         _logging_initialized = False
         return None
@@ -94,43 +104,74 @@ def setup_debug_logging(
     if _logging_initialized:
         logger.setLevel(level)
         for h in logger.handlers:
-            if isinstance(h, FlushingRotatingFileHandler):
+            if isinstance(h, (FlushingRotatingFileHandler, FlushingFileHandler)):
                 h.setLevel(level)
                 return Path(h.baseFilename) if h.baseFilename else None
 
-    log_path_str = os.environ.get("SIFT_DEBUG_LOG", "").strip()
-    if log_path_str:
+    log_path_str = None
+    if log_path_arg is not None:
+        log_path_str = str(log_path_arg).strip()
+    if not log_path_str:
+        log_path_str = os.environ.get("SIFT_DEBUG_LOG", "").strip()
+
+    is_custom_path = bool(log_path_str)
+    if is_custom_path:
         log_path = Path(log_path_str).expanduser()
     else:
         base = Path(os.environ.get("XDG_CACHE_HOME") or (Path.home() / ".cache"))
         log_path = (base / "sift" / "sift-debug.log").expanduser()
 
-    try:
-        log_path.parent.mkdir(parents=True, exist_ok=True)
-    except OSError:
-        return None
-
     logger.setLevel(level)
     logger.propagate = False
 
-    has_handler = any(isinstance(h, FlushingRotatingFileHandler) for h in logger.handlers)
-    if not has_handler:
-        try:
+    for h in list(logger.handlers):
+        if isinstance(h, (FlushingRotatingFileHandler, FlushingFileHandler)):
+            logger.removeHandler(h)
+
+    handler: logging.Handler | None = None
+    try:
+        log_path.parent.mkdir(parents=True, exist_ok=True)
+        if is_custom_path:
+            handler = FlushingFileHandler(str(log_path), mode="w", encoding="utf-8")
+        else:
             handler = FlushingRotatingFileHandler(
                 str(log_path),
                 maxBytes=10 * 1024 * 1024,
                 backupCount=3,
                 encoding="utf-8",
             )
-            handler.setLevel(level)
-            formatter = logging.Formatter(
-                "%(asctime)s.%(msecs)03d %(levelname)-8s %(name)s: %(message)s",
-                datefmt="%Y-%m-%d %H:%M:%S",
-            )
-            handler.setFormatter(formatter)
-            logger.addHandler(handler)
-        except OSError:
+    except OSError as exc:
+        if is_custom_path:
+            try:
+                base = Path(os.environ.get("XDG_CACHE_HOME") or (Path.home() / ".cache"))
+                default_path = (base / "sift" / "sift-debug.log").expanduser()
+                default_path.parent.mkdir(parents=True, exist_ok=True)
+                logger.warning(
+                    "Failed to open custom debug log at %s (%s); falling back to default: %s",
+                    log_path,
+                    exc,
+                    default_path,
+                )
+                log_path = default_path
+                handler = FlushingRotatingFileHandler(
+                    str(log_path),
+                    maxBytes=10 * 1024 * 1024,
+                    backupCount=3,
+                    encoding="utf-8",
+                )
+            except OSError:
+                return None
+        else:
             return None
+
+    if handler is not None:
+        handler.setLevel(level)
+        formatter = logging.Formatter(
+            "%(asctime)s.%(msecs)03d %(levelname)-8s %(name)s: %(message)s",
+            datefmt="%Y-%m-%d %H:%M:%S",
+        )
+        handler.setFormatter(formatter)
+        logger.addHandler(handler)
 
     _logging_initialized = True
     logger.info(

@@ -50,6 +50,14 @@ def build_parser() -> argparse.ArgumentParser:
         help="Enable debug logging (debug, trace). Logs to ~/.cache/sift/sift-debug.log or SIFT_DEBUG_LOG.",
     )
     parser.add_argument(
+        "--debug-log",
+        type=str,
+        default=None,
+        metavar="PATH",
+        help="Write debug log to PATH (default: ~/.cache/sift/sift-debug.log). "
+        "Custom path truncates on start and disables rotation.",
+    )
+    parser.add_argument(
         "--no-gitignore",
         action="store_true",
         help="Do not apply .gitignore rules when scanning files.",
@@ -62,7 +70,9 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     if args.debug is not None:
         os.environ["SIFT_DEBUG"] = args.debug
-    setup_debug_logging(args.debug)
+    if args.debug_log is not None:
+        os.environ["SIFT_DEBUG_LOG"] = args.debug_log
+    setup_debug_logging(args.debug, log_path_arg=args.debug_log)
     try:
         roots = validate_roots(args.directories) if args.directories else None
     except ValueError as exc:
